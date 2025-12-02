@@ -1,5 +1,14 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="Theme.Campus360" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorPrimary">@color/bth_teal</item>
+        <item name="colorPrimaryDark">@color/bth_teal_dark</item>
+        <item name="colorAccent">@color/bth_teal</item>
 
-    <style name="Theme.Campus360" parent="android:Theme.Material.Light.NoActionBar" />
+        <item name="android:windowBackground">@color/bth_background</item>
+        <item name="android:textColorPrimary">@color/bth_teal</item>
+        <item name="android:textColorSecondary">@color/bth_text_gray</item>
+
+        <item name="titleTextColor">@color/bth_white</item>
+        <item name="colorControlNormal">@color/bth_teal</item>
+    </style>
 </resources>
