@@ -1,5 +1,7 @@
 # Campus360
 
+[![Android CI](https://github.com/bth-dipt-pa1469/h25-team23-campus360/actions/workflows/android.yml/badge.svg)](https://github.com/bth-dipt-pa1469/h25-team23-campus360/actions/workflows/android.yml)
+
 ## Introduction
 
 TODO: Add brief introduction to the apps goal.
