@@ -5,5 +5,9 @@ data class CampusLocation(
     val name: String,         // e.g. "Room E412"
     val type: String,         // e.g. "Lecture Hall"
     val description: String,  // e.g. "2nd Floor"
-    var isFavorite: Boolean = false // We need this for your future Favorites screen!
+    var isFavorite: Boolean = false, // Favorites still work as before
+
+    // NEW OPTIONAL FIELDS – old code doesn't have to use them
+    val latitude: Double? = null,
+    val longitude: Double? = null
 )
