@@ -10,6 +10,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -19,7 +20,7 @@ import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.campus360.data.MockData
-// Note: We are using your friend's MapFragment now, not the Compose MapScreen
+// Kart-importer
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.OnMapReadyCallback
@@ -37,13 +38,18 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
     private lateinit var adapter: CampusAdapter
+    private lateinit var favoritesAdapter: CampusAdapter
+
     private val fullList = MockData.locationList
     private lateinit var bottomNav: BottomNavigationView
 
     // --- CONTAINERS ---
     private lateinit var homeContainer: LinearLayout
+    private lateinit var favoritesContainer: LinearLayout
     private lateinit var settingsContainer: ScrollView
     private lateinit var mapsWrapper: FrameLayout
+
+    // Map specifika containers
     private lateinit var googleMapContainer: FrameLayout
     private lateinit var indoorMapContainer: FrameLayout
     private lateinit var btnToggleMap: Button
@@ -59,6 +65,8 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         // --- HOME SCREEN LIST SETUP ---
         val recyclerView = findViewById<RecyclerView>(R.id.recyclerView)
         recyclerView.layoutManager = LinearLayoutManager(this)
+
+        // Här har du logiken för hemskärmen (den fungerade redan)
         adapter = CampusAdapter(fullList) { selectedLocation ->
             Toast.makeText(this, "Navigating to: ${selectedLocation.name}", Toast.LENGTH_SHORT).show()
         }
@@ -74,20 +82,32 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
         // --- FIND UI VIEWS ---
         homeContainer = findViewById(R.id.home_container)
+        favoritesContainer = findViewById(R.id.favorites_container)
         settingsContainer = findViewById(R.id.settings_container)
         bottomNav = findViewById(R.id.bottom_navigation)
 
-        // Map Views (Updated IDs)
+        // Map Views
         mapsWrapper = findViewById(R.id.maps_wrapper)
         googleMapContainer = findViewById(R.id.google_map_container)
         indoorMapContainer = findViewById(R.id.indoor_map_container)
         btnToggleMap = findViewById(R.id.btn_toggle_map)
 
-        // --- MAP SETUP ---
-        setupGoogleMap()       // Load Outdoor Map
-        setupIndoorFragment()  // Load Friend's Indoor Map
+        // --- FAVORITES SETUP (HÄR ÄR FIXEN) ---
+        val favoriteLocations = fullList.filter { it.isFavorite }
+        val favRecyclerView = findViewById<RecyclerView>(R.id.favoritesRecyclerView)
+        favRecyclerView.layoutManager = LinearLayoutManager(this)
 
-        // --- TOGGLE BUTTON LOGIC ---
+        // JAG LADE TILL "TOAST"-KODEN HÄR INNANFÖR KLAMRARNA { }
+        favoritesAdapter = CampusAdapter(favoriteLocations) { selectedLocation ->
+            Toast.makeText(this, "Navigating to: ${selectedLocation.name}", Toast.LENGTH_SHORT).show()
+        }
+
+        favRecyclerView.adapter = favoritesAdapter
+
+        // --- MAP SETUP ---
+        setupGoogleMap()
+        setupIndoorFragment()
+
         btnToggleMap.setOnClickListener {
             toggleMapMode(!isShowingIndoor)
         }
@@ -100,13 +120,24 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             AppCompatDelegate.setDefaultNightMode(mode)
         }
 
+        // Språkval
+        val languageGroup = findViewById<RadioGroup>(R.id.languageGroup)
+        languageGroup.setOnCheckedChangeListener { _, checkedId ->
+            if (checkedId == R.id.radioSwedish) {
+                Toast.makeText(this, "Språk: Svenska", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this, "Language: English", Toast.LENGTH_SHORT).show()
+            }
+        }
+
         // --- BOTTOM NAVIGATION ---
         bottomNav.setOnItemSelectedListener { item ->
             when (item.itemId) {
                 R.id.nav_home -> { showHome(); true }
                 R.id.nav_map -> { showMap(); true }
                 R.id.nav_saved -> {
-                    Toast.makeText(this, "Saved Items Coming Soon!", Toast.LENGTH_SHORT).show()
+                    updateFavoritesList()
+                    showFavorites()
                     true
                 }
                 R.id.nav_settings -> { showSettings(); true }
@@ -120,33 +151,46 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     private fun showHome() {
         homeContainer.visibility = View.VISIBLE
         mapsWrapper.visibility = View.GONE
+        favoritesContainer.visibility = View.GONE
         settingsContainer.visibility = View.GONE
     }
 
     private fun showMap() {
         homeContainer.visibility = View.GONE
         mapsWrapper.visibility = View.VISIBLE
+        favoritesContainer.visibility = View.GONE
         settingsContainer.visibility = View.GONE
 
-        // Ensure outdoor map is shown first by default, unless user left it on indoor
         if (!isShowingIndoor) ensureLocationPermissionAndUpdateMap()
+    }
+
+    private fun showFavorites() {
+        homeContainer.visibility = View.GONE
+        mapsWrapper.visibility = View.GONE
+        favoritesContainer.visibility = View.VISIBLE
+        settingsContainer.visibility = View.GONE
     }
 
     private fun showSettings() {
         homeContainer.visibility = View.GONE
         mapsWrapper.visibility = View.GONE
+        favoritesContainer.visibility = View.GONE
         settingsContainer.visibility = View.VISIBLE
+    }
+
+    private fun updateFavoritesList() {
+        // Uppdatera listan så att den alltid är aktuell
+        val latestFavorites = fullList.filter { it.isFavorite }
+        favoritesAdapter.updateList(latestFavorites)
     }
 
     private fun toggleMapMode(showIndoor: Boolean) {
         isShowingIndoor = showIndoor
         if (showIndoor) {
-            // SHOW INDOOR (Friend's Fragment), HIDE OUTDOOR
             indoorMapContainer.visibility = View.VISIBLE
             googleMapContainer.visibility = View.GONE
             btnToggleMap.text = "Show Outdoor Map"
         } else {
-            // SHOW OUTDOOR (Google), HIDE INDOOR
             indoorMapContainer.visibility = View.GONE
             googleMapContainer.visibility = View.VISIBLE
             btnToggleMap.text = "Show Indoor Plans"
@@ -155,9 +199,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
     // --- FRAGMENT LOADING LOGIC ---
-
     private fun setupGoogleMap() {
-        // Load the Google Maps Fragment into the 'google_map_container'
         val mapFragment = SupportMapFragment.newInstance()
         supportFragmentManager.beginTransaction()
             .replace(R.id.google_map_container, mapFragment)
@@ -166,15 +208,13 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
     private fun setupIndoorFragment() {
-        // Load your friend's 'MapFragment' into the 'indoor_map_container'
-        val indoorFragment = MapFragment() // This is your friend's class
+        val indoorFragment = MapFragment() // Din väns class
         supportFragmentManager.beginTransaction()
             .replace(R.id.indoor_map_container, indoorFragment)
             .commit()
     }
 
     // --- GOOGLE MAPS CALLBACKS ---
-
     override fun onMapReady(map: GoogleMap) {
         googleMap = map
         map.moveCamera(CameraUpdateFactory.newLatLngZoom(CAMPUS_CENTER, 17f))
@@ -206,8 +246,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         }
     }
 
-    // --- EXTRAS (Permissions, Search, etc.) ---
-
+    // --- EXTRAS ---
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == LOCATION_PERMISSION_REQUEST_CODE) {

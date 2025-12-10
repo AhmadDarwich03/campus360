@@ -28,11 +28,11 @@ object MockData {
             latitude = 56.181500,
             longitude = 15.590300
         ),
-        CampusLocation(1, "Room E412", "Lecture Hall", "2nd Floor, Main Bldg"),
-        CampusLocation(2, "Starbucks", "Food", "Near the library entrance"),
-        CampusLocation(3, "Library", "Study", "Quiet zone open 24/7"),
-        CampusLocation(4, "Staff Room B", "Meeting", "Faculty members only"),
-        CampusLocation(5, "Gym", "Recreation", "Open 8am - 10pm"),
-        CampusLocation(6, "Auditorium", "Event", "Main graduation hall")
+        CampusLocation(1, "Room E412", "Lecture Hall", "2nd Floor, Main Bldg", false),
+        CampusLocation(2, "Starbucks", "Food", "Near the library entrance", false),
+        CampusLocation(3, "Library", "Study", "Quiet zone open 24/7", false),
+        CampusLocation(4, "Staff Room B", "Meeting", "Faculty members only", true),
+        CampusLocation(5, "Gym", "Recreation", "Open 8am - 10pm", true),
+        CampusLocation(6, "Auditorium", "Event", "Main graduation hall", true)
     )
 }
