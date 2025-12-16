@@ -48,6 +48,9 @@ class MapFragment : Fragment() {
     fun updateFloor(floor: Int) {
         val drawableRes = getDrawableForFloor(floor)
         floorMapImageView?.setImageResource(drawableRes)
+
+        // makes UI testing possible
+        floorMapImageView?.tag = drawableRes
     }
 
     /** Associe un numéro d’étage à l’image correspondante */
