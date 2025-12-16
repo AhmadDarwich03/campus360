@@ -31,6 +31,28 @@ graph TD
     end
 ```
 
+## Runtime Interaction
+
+The following sequence diagram illustrates the interaction between the different components of the app at runtime when fetching and displaying data.
+
+```mermaid
+sequenceDiagram
+    participant View as MainActivity.kt
+    participant ViewModel as CampusViewModel.kt
+    participant Repository as CampusRepository.kt
+    participant DataSource as MockData.kt
+
+    View->>+ViewModel: User initiates data fetch (e.g., on-screen load)
+    ViewModel->>+Repository: getCampusLocations()
+    Repository->>+DataSource: fetchLocations()
+    DataSource-->>-Repository: returns List<CampusLocation>
+    Repository-->>-ViewModel: returns List<CampusLocation>
+    ViewModel->>ViewModel: update state with new data
+    Note right of ViewModel: (e.g., updates LiveData or StateFlow)
+    ViewModel-->>-View: Notifies View of new data
+    View->>View: Recomposes to display new data
+```
+
 ## UI Layer
 
 The UI layer is responsible for displaying the application's data to the user. It's built using Jetpack Compose, which allows for a more declarative and modern approach to building UIs.
