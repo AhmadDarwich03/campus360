@@ -5,7 +5,6 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <!-- Barre de recherche -->
     <com.google.android.material.textfield.TextInputLayout
         android:id="@+id/searchBar"
         android:layout_width="0dp"
@@ -25,7 +24,6 @@
 
     </com.google.android.material.textfield.TextInputLayout>
 
-    <!-- Bouton filtres en haut à droite -->
     <ImageButton
         android:id="@+id/filtersButton"
         android:layout_width="36dp"
@@ -39,7 +37,6 @@
         app:layout_constraintEnd_toEndOf="parent"
         android:layout_marginEnd="16dp" />
 
-    <!-- Conteneur de la carte : image + texte d'empty state -->
     <FrameLayout
         android:id="@+id/mapContainer"
         android:layout_width="0dp"
@@ -50,7 +47,6 @@
         app:layout_constraintBottom_toTopOf="@id/btnFloor1"
         android:layout_marginTop="12dp">
 
-        <!-- UNE SEULE ImageView : on change la source en Kotlin -->
         <ImageView
             android:id="@+id/floorMap"
             android:layout_width="match_parent"
@@ -58,21 +54,19 @@
             android:scaleType="fitCenter"
             android:src="@drawable/map_hus_h_plan2_clean" />
 
-        <!-- Texte d'empty state au centre -->
-        <TextView
-            android:id="@+id/emptyStateText"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Search for a building or room to begin"
-            android:textSize="16sp"
-            android:textColor="#777777"
-            android:background="#80FFFFFF"
-            android:padding="8dp"
-            android:layout_gravity="center" />
+<!--        <TextView-->
+<!--            android:id="@+id/emptyStateText"-->
+<!--            android:layout_width="wrap_content"-->
+<!--            android:layout_height="wrap_content"-->
+<!--            android:text="Search for a building or room to begin"-->
+<!--            android:textSize="16sp"-->
+<!--            android:textColor="#777777"-->
+<!--            android:background="#80FFFFFF"-->
+<!--            android:padding="8dp"-->
+<!--            android:layout_gravity="center" />-->
 
     </FrameLayout>
 
-    <!-- Boutons de test pour changer d'étage -->
     <Button
         android:id="@+id/btnFloor1"
         android:layout_width="wrap_content"
@@ -80,7 +74,8 @@
         android:text="Floor 1"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        android:layout_margin="8dp"/>
+        android:layout_marginBottom="80dp"
+        android:layout_marginStart="16dp"/>
 
     <Button
         android:id="@+id/btnFloor2"
@@ -89,7 +84,8 @@
         android:text="Floor 2"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toEndOf="@id/btnFloor1"
-        android:layout_margin="8dp"/>
+        android:layout_marginBottom="80dp"
+        android:layout_marginStart="8dp"/>
 
     <Button
         android:id="@+id/btnFloor3"
@@ -98,6 +94,7 @@
         android:text="Floor 3"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toEndOf="@id/btnFloor2"
-        android:layout_margin="8dp"/>
+        android:layout_marginBottom="80dp"
+        android:layout_marginStart="8dp"/>
 
 </androidx.constraintlayout.widget.ConstraintLayout>
