@@ -1,74 +1,81 @@
 # Architecture
-
 This document provides a detailed overview of the Campus360 application's architecture.
 
 ## Overview
-
 The application follows the Model-View-ViewModel (MVVM) architecture pattern, which separates the UI from the business logic and data. This separation of concerns makes the app more modular, testable, and maintainable.
 
-The app is built using modern Android development technologies, including:
+The app is built using a Hybrid UI approach, leveraging the best of both worlds:
 
-*   **UI:** Jetpack Compose for a declarative and modern UI.
-*   **Architecture Components:** ViewModel for managing UI-related data.
-*   **Data Layer:** Repositories for abstracting data sources.
+*   **UI:** Standard Android Views (XML) for the main structure and Jetpack Compose for complex interactive components (Indoor Map).
+*   **Architecture Components:** ViewModel and LiveData for managing UI-related state.
+*   **Data Layer:** Repositories for abstracting data sources and separating them from the UI.
 
 ## Architecture Diagram
-
 ```mermaid
 graph TD
-    subgraph "UI Layer"
-        A[MainActivity.kt] --> B(CampusViewModel.kt)
-        B -- "Exposes LiveData" --> A
+    subgraph "UI Layer (View)"
+        A[MapFragment.kt]
+        style A fill:#e1f5fe
     end
 
     subgraph "ViewModel Layer"
-        B --> C{CampusRepository.kt}
+        B(MapViewModel.kt)
+        style B fill:#fff9c4
     end
 
     subgraph "Data Layer"
-        C --> D[CampusLocation.kt]
-        C --> E[MockData.kt]
+        C{CampusRepository.kt}
+        D[CampusLocation.kt]
+        E[MockData.kt]
+        style C fill:#e8f5e9
+        style D fill:#e8f5e9
+        style E fill:#e8f5e9
     end
+
+    A -- "Observes LiveData" --> B
+    B -- "Requests Data" --> C
+    C -- "Fetches from" --> E
+    C -- "Returns List<CampusLocation>" --> B
 ```
 
 ## Runtime Interaction
-
-The following sequence diagram illustrates the interaction between the different components of the app at runtime when fetching and displaying data.
+The following sequence diagram illustrates the interaction between the different components of the app when the user opens the Map screen.
 
 ```mermaid
 sequenceDiagram
-    participant View as MainActivity.kt
-    participant ViewModel as CampusViewModel.kt
+    participant View as MapFragment.kt
+    participant ViewModel as MapViewModel.kt
     participant Repository as CampusRepository.kt
     participant DataSource as MockData.kt
 
-    View->>+ViewModel: User initiates data fetch (e.g., on-screen load)
-    ViewModel->>+Repository: getCampusLocations()
-    Repository->>+DataSource: fetchLocations()
+    View->>+ViewModel: onViewCreated() (Fragment Starts)
+    ViewModel->>+Repository: getLocations()
+    Repository->>+DataSource: Access static list
     DataSource-->>-Repository: returns List<CampusLocation>
     Repository-->>-ViewModel: returns List<CampusLocation>
-    ViewModel->>ViewModel: update state with new data
-    Note right of ViewModel: (e.g., updates LiveData or StateFlow)
-    ViewModel-->>-View: Notifies View of new data
-    View->>View: Recomposes to display new data
+    ViewModel->>ViewModel: _locations.value = data
+    Note right of ViewModel: Updates LiveData State
+    ViewModel-->>-View: Observer triggers (UI Update)
+    View->>View: Renders Google Map Markers
 ```
 
 ## UI Layer
+The UI layer is responsible for displaying the application's data to the user.
 
-The UI layer is responsible for displaying the application's data to the user. It's built using Jetpack Compose, which allows for a more declarative and modern approach to building UIs.
-
-*   `MainActivity.kt`: This is the main entry point of the application. It hosts the different screens of the app and observes the `CampusViewModel` for data changes.
+*   `MainActivity.kt`: The main container that handles navigation (BottomNavigationView) and hosts the fragments.
+*   `MapFragment.kt`: The specific View for the mapping feature. It observes the MapViewModel and handles the switching between the Google Map (XML) and the Indoor Map (Jetpack Compose).
 
 ## ViewModel Layer
-
 The ViewModel layer acts as a bridge between the UI and the data layer. It holds and manages UI-related data in a lifecycle-conscious way.
 
-*   `CampusViewModel.kt` (Placeholder): This ViewModel will be responsible for fetching campus location data from the `CampusRepository` and exposing it to the UI.
+*   `MapViewModel.kt`: This class manages the state of the map screen, including:
+    *   The list of CampusLocation objects.
+    *   The toggle state between Indoor and Outdoor modes.
+    *   The currently selected floor number for the indoor map.
 
 ## Data Layer
+The data layer is responsible for providing the application with data from various sources.
 
-The data layer is responsible for providing the application with data from various sources. It's composed of repositories and data models.
-
-*   `CampusRepository.kt` (Placeholder): This repository will be responsible for fetching data from the appropriate data source. In the future, this could be a network API or a local database.
-*   `model/CampusLocation.kt`: This is the data model that represents a location on campus.
-*   `data/MockData.kt`: This file provides mock data for the application, which is useful for development and testing.
+*   `CampusRepository.kt`: The single source of truth for data. It abstracts where the data comes from, so the ViewModel doesn't need to know if it's mock data or a real API.
+*   `model/CampusLocation.kt`: The data model representing a location (name, coordinates, type).
+*   `data/MockData.kt`: A static data source used for prototyping and development.

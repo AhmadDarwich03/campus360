@@ -61,6 +61,8 @@ dependencies {
     implementation("androidx.core:core-splashscreen:1.0.1")
     implementation("com.google.android.gms:play-services-location:21.0.1")
     implementation("com.google.android.gms:play-services-maps:18.2.0")
+    implementation("androidx.fragment:fragment-ktx:1.8.1")
+    implementation("androidx.compose.runtime:runtime-livedata:1.7.6") // Or use just "1.5.4" if that fails
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
