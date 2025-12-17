@@ -6,9 +6,7 @@ plugins {
 
 android {
     namespace = "com.example.campus360"
-    compileSdk {
-        version = release(36)
-    }
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.example.campus360"
