@@ -80,27 +80,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:layout_above="@id/bottom_navigation"
-        android:visibility="gone">
-
-        <FrameLayout
-            android:id="@+id/google_map_container"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent" />
-
-        <FrameLayout
-            android:id="@+id/indoor_map_container"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:visibility="gone" />
-
-        <Button
-            android:id="@+id/btn_toggle_map"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Show Indoor Plans"
-            android:layout_gravity="bottom|center_horizontal"
-            android:layout_marginBottom="24dp"/>
-    </FrameLayout>
+        android:visibility="gone"/>
 
     <LinearLayout
         android:id="@+id/favorites_container"

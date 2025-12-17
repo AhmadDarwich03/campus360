@@ -20,19 +20,12 @@ import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.campus360.data.MockData
-// Kart-importer
-import com.google.android.gms.maps.CameraUpdateFactory
-import com.google.android.gms.maps.GoogleMap
-import com.google.android.gms.maps.OnMapReadyCallback
-import com.google.android.gms.maps.SupportMapFragment
-import com.google.android.gms.maps.model.LatLng
-import com.google.android.gms.maps.model.MarkerOptions
+import com.example.campus360.ui.MapFragment
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.switchmaterial.SwitchMaterial
 
-class MainActivity : AppCompatActivity(), OnMapReadyCallback {
+class MainActivity : AppCompatActivity() { // Removed OnMapReadyCallback (MapFragment handles it now)
 
-    private val CAMPUS_CENTER = LatLng(56.18202031529781, 15.590588735909442)
     companion object {
         private const val LOCATION_PERMISSION_REQUEST_CODE = 1001
     }
@@ -48,26 +41,27 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     private lateinit var settingsContainer: ScrollView
     private lateinit var mapsWrapper: FrameLayout
 
-    private lateinit var googleMapContainer: FrameLayout
-    private lateinit var indoorMapContainer: FrameLayout
-    private lateinit var btnToggleMap: Button
-
-    private var googleMap: GoogleMap? = null
-    private var isShowingIndoor = false
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        // --- 1. SETUP RECYCLERVIEWS ---
         val recyclerView = findViewById<RecyclerView>(R.id.recyclerView)
         recyclerView.layoutManager = LinearLayoutManager(this)
-
         adapter = CampusAdapter(fullList) { selectedLocation ->
             Toast.makeText(this, "Navigating to: ${selectedLocation.name}", Toast.LENGTH_SHORT).show()
         }
         recyclerView.adapter = adapter
 
-        // --- SEARCH BAR SETUP ---
+        val favRecyclerView = findViewById<RecyclerView>(R.id.favoritesRecyclerView)
+        favRecyclerView.layoutManager = LinearLayoutManager(this)
+        val favoriteLocations = fullList.filter { it.isFavorite }
+        favoritesAdapter = CampusAdapter(favoriteLocations) { selectedLocation ->
+            Toast.makeText(this, "Navigating to: ${selectedLocation.name}", Toast.LENGTH_SHORT).show()
+        }
+        favRecyclerView.adapter = favoritesAdapter
+
+        // --- 2. SEARCH BAR ---
         val searchBar = findViewById<EditText>(R.id.searchBar)
         searchBar.addTextChangedListener(object : TextWatcher {
             override fun afterTextChanged(s: Editable?) { filter(s.toString()) }
@@ -75,36 +69,22 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
         })
 
-        // --- FIND UI VIEWS ---
+        // --- 3. FIND CONTAINERS ---
         homeContainer = findViewById(R.id.home_container)
         favoritesContainer = findViewById(R.id.favorites_container)
         settingsContainer = findViewById(R.id.settings_container)
+        mapsWrapper = findViewById(R.id.maps_wrapper)
         bottomNav = findViewById(R.id.bottom_navigation)
 
-        // Map Views
-        mapsWrapper = findViewById(R.id.maps_wrapper)
-        googleMapContainer = findViewById(R.id.google_map_container)
-        indoorMapContainer = findViewById(R.id.indoor_map_container)
-        btnToggleMap = findViewById(R.id.btn_toggle_map)
-
-        val favoriteLocations = fullList.filter { it.isFavorite }
-        val favRecyclerView = findViewById<RecyclerView>(R.id.favoritesRecyclerView)
-        favRecyclerView.layoutManager = LinearLayoutManager(this)
-
-        favoritesAdapter = CampusAdapter(favoriteLocations) { selectedLocation ->
-            Toast.makeText(this, "Navigating to: ${selectedLocation.name}", Toast.LENGTH_SHORT).show()
+        // --- 4. MAP INIT (The Critical Fix) ---
+        // We add MapFragment once. It handles all the map logic (Indoor/Outdoor/Buttons).
+        if (savedInstanceState == null) {
+            supportFragmentManager.beginTransaction()
+                .add(R.id.maps_wrapper, MapFragment())
+                .commit()
         }
 
-        favRecyclerView.adapter = favoritesAdapter
-
-        setupGoogleMap()
-        setupIndoorFragment()
-
-        btnToggleMap.setOnClickListener {
-            toggleMapMode(!isShowingIndoor)
-        }
-
-        // --- SETTINGS LOGIC ---
+        // --- 5. SETTINGS LOGIC ---
         val switchDarkMode = findViewById<SwitchMaterial>(R.id.switchDarkMode)
         switchDarkMode.isChecked = AppCompatDelegate.getDefaultNightMode() == AppCompatDelegate.MODE_NIGHT_YES
         switchDarkMode.setOnCheckedChangeListener { _, isChecked ->
@@ -121,7 +101,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             }
         }
 
-        // --- BOTTOM NAVIGATION ---
+        // --- 6. NAVIGATION ---
         bottomNav.setOnItemSelectedListener { item ->
             when (item.itemId) {
                 R.id.nav_home -> { showHome(); true }
@@ -135,10 +115,14 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 else -> false
             }
         }
+
+        // Handle "Use My Location" button on Home Screen
+        findViewById<Button>(R.id.btn_my_location).setOnClickListener {
+            checkLocationPermission()
+        }
     }
 
-    // --- VIEW SWITCHING FUNCTIONS ---
-
+    // --- VIEW SWITCHING ---
     private fun showHome() {
         homeContainer.visibility = View.VISIBLE
         mapsWrapper.visibility = View.GONE
@@ -151,8 +135,6 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         mapsWrapper.visibility = View.VISIBLE
         favoritesContainer.visibility = View.GONE
         settingsContainer.visibility = View.GONE
-
-        if (!isShowingIndoor) ensureLocationPermissionAndUpdateMap()
     }
 
     private fun showFavorites() {
@@ -174,81 +156,10 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         favoritesAdapter.updateList(latestFavorites)
     }
 
-    private fun toggleMapMode(showIndoor: Boolean) {
-        isShowingIndoor = showIndoor
-        if (showIndoor) {
-            indoorMapContainer.visibility = View.VISIBLE
-            googleMapContainer.visibility = View.GONE
-            btnToggleMap.text = "Show Outdoor Map"
-        } else {
-            indoorMapContainer.visibility = View.GONE
-            googleMapContainer.visibility = View.VISIBLE
-            btnToggleMap.text = "Show Indoor Plans"
-            ensureLocationPermissionAndUpdateMap()
-        }
-    }
-
-    // --- FRAGMENT LOADING LOGIC ---
-    private fun setupGoogleMap() {
-        val mapFragment = SupportMapFragment.newInstance()
-        supportFragmentManager.beginTransaction()
-            .replace(R.id.google_map_container, mapFragment)
-            .commit()
-        mapFragment.getMapAsync(this)
-    }
-
-    private fun setupIndoorFragment() {
-        val indoorFragment = MapFragment() // Din väns class
-        supportFragmentManager.beginTransaction()
-            .replace(R.id.indoor_map_container, indoorFragment)
-            .commit()
-    }
-
-    // --- GOOGLE MAPS CALLBACKS ---
-    override fun onMapReady(map: GoogleMap) {
-        googleMap = map
-        map.moveCamera(CameraUpdateFactory.newLatLngZoom(CAMPUS_CENTER, 17f))
-        addCampusMarkers()
-        ensureLocationPermissionAndUpdateMap()
-    }
-
-    private fun ensureLocationPermissionAndUpdateMap() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-            updateMapWithLocation()
-        } else {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), LOCATION_PERMISSION_REQUEST_CODE)
-        }
-    }
-
-    private fun addCampusMarkers() {
-        val map = googleMap ?: return
-        for (loc in MockData.locationList) {
-            if (loc.latitude != null && loc.longitude != null) {
-                map.addMarker(MarkerOptions().position(LatLng(loc.latitude, loc.longitude)).title(loc.name).snippet(loc.type))
-            }
-        }
-    }
-
-    private fun updateMapWithLocation() {
-        val map = googleMap ?: return
-        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-            map.isMyLocationEnabled = true
-        }
-    }
-
-    // --- EXTRAS ---
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == LOCATION_PERMISSION_REQUEST_CODE) {
-            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                updateMapWithLocation()
-            }
-        }
-    }
-
+    // --- UTILS ---
     private fun filter(query: String) {
-        val filteredList = fullList.filter {
-                location -> location.name.contains(query, ignoreCase = true) || location.type.contains(query, ignoreCase = true)
+        val filteredList = fullList.filter { location ->
+            location.name.contains(query, ignoreCase = true) || location.type.contains(query, ignoreCase = true)
         }
         val emptyView = findViewById<LinearLayout>(R.id.empty_view)
         val recyclerView = findViewById<RecyclerView>(R.id.recyclerView)
@@ -260,6 +171,14 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             recyclerView.visibility = View.VISIBLE
             emptyView.visibility = View.GONE
             adapter.updateList(filteredList)
+        }
+    }
+
+    private fun checkLocationPermission() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this, "Location Access Granted", Toast.LENGTH_SHORT).show()
+        } else {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), LOCATION_PERMISSION_REQUEST_CODE)
         }
     }
 }
