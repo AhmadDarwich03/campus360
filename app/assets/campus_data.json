@@ -1,0 +1,244 @@
+{
+  "pois": [
+    {
+      "id": "H_LIB_ENTRANCE",
+      "name": "Main Library Entrance",
+      "type": "library",
+      "buildingId": "H",
+      "buildingName": "Hus H",
+      "floor": 2,
+      "roomNumber": "H-5202",
+      "description": "Main entrance to the BTH library with information desk and returns.",
+      "openingHours": {
+        "monday": "08:00-17:00",
+        "tuesday": "08:00-17:00",
+        "wednesday": "08:00-17:00",
+        "thursday": "08:00-17:00",
+        "friday": "08:00-16:00",
+        "saturday": "Closed",
+        "sunday": "Closed"
+      },
+      "coordinates": {
+        "x": 0.62,
+        "y": 0.28
+      },
+      "tags": ["library", "books", "service", "information"]
+    },
+    {
+      "id": "H_LIB_STUDY_AREA",
+      "name": "Library Quiet Study Area",
+      "type": "study_area",
+      "buildingId": "H",
+      "buildingName": "Hus H",
+      "floor": 2,
+      "roomNumber": "H-5210",
+      "description": "Silent study area with individual desks inside the library.",
+      "openingHours": {
+        "monday": "08:00-17:00",
+        "tuesday": "08:00-17:00",
+        "wednesday": "08:00-17:00",
+        "thursday": "08:00-17:00",
+        "friday": "08:00-16:00",
+        "saturday": "Closed",
+        "sunday": "Closed"
+      },
+      "coordinates": {
+        "x": 0.78,
+        "y": 0.35
+      },
+      "tags": ["study", "quiet", "library"]
+    },
+    {
+      "id": "H_GROUP_ROOMS",
+      "name": "Library Group Rooms",
+      "type": "study_area",
+      "buildingId": "H",
+      "buildingName": "Hus H",
+      "floor": 2,
+      "roomNumber": "H-5206",
+      "description": "Bookable group rooms for project work and meetings.",
+      "openingHours": {
+        "monday": "08:00-20:00",
+        "tuesday": "08:00-20:00",
+        "wednesday": "08:00-20:00",
+        "thursday": "08:00-20:00",
+        "friday": "08:00-18:00",
+        "saturday": "10:00-16:00",
+        "sunday": "Closed"
+      },
+      "coordinates": {
+        "x": 0.82,
+        "y": 0.50
+      },
+      "tags": ["group work", "study", "rooms"]
+    },
+    {
+      "id": "H_STUDENT_SERVICE",
+      "name": "Student Service Desk",
+      "type": "service",
+      "buildingId": "H",
+      "buildingName": "Hus H",
+      "floor": 2,
+      "roomNumber": "H-5204",
+      "description": "Support desk for student cards, certificates and general questions.",
+      "openingHours": {
+        "monday": "09:00-15:00",
+        "tuesday": "09:00-15:00",
+        "wednesday": "09:00-15:00",
+        "thursday": "09:00-15:00",
+        "friday": "09:00-13:00",
+        "saturday": "Closed",
+        "sunday": "Closed"
+      },
+      "coordinates": {
+        "x": 0.55,
+        "y": 0.40
+      },
+      "tags": ["service", "support", "student"]
+    },
+    {
+      "id": "J_MAIN_CAFETERIA",
+      "name": "Campus Cafeteria",
+      "type": "cafeteria",
+      "buildingId": "J",
+      "buildingName": "Hus J",
+      "floor": 1,
+      "roomNumber": "J-1101",
+      "description": "Main campus cafeteria with hot meals, coffee and snacks.",
+      "openingHours": {
+        "monday": "08:00-16:00",
+        "tuesday": "08:00-16:00",
+        "wednesday": "08:00-16:00",
+        "thursday": "08:00-16:00",
+        "friday": "08:00-14:00",
+        "saturday": "Closed",
+        "sunday": "Closed"
+      },
+      "coordinates": {
+        "x": 0.35,
+        "y": 0.60
+      },
+      "tags": ["food", "coffee", "lunch", "cafeteria"]
+    },
+    {
+      "id": "J_LOBBY_STUDY",
+      "name": "Lecture Hall Lobby Study Area",
+      "type": "study_area",
+      "buildingId": "J",
+      "buildingName": "Hus J",
+      "floor": 1,
+      "roomNumber": "J-1110",
+      "description": "Open lobby near lecture halls with tables for informal study.",
+      "openingHours": {
+        "monday": "07:30-20:00",
+        "tuesday": "07:30-20:00",
+        "wednesday": "07:30-20:00",
+        "thursday": "07:30-20:00",
+        "friday": "07:30-18:00",
+        "saturday": "Closed",
+        "sunday": "Closed"
+      },
+      "coordinates": {
+        "x": 0.60,
+        "y": 0.55
+      },
+      "tags": ["study", "open space", "lobby"]
+    },
+    {
+      "id": "J_INFO_DESK",
+      "name": "Campus Information Desk",
+      "type": "service",
+      "buildingId": "J",
+      "buildingName": "Hus J",
+      "floor": 1,
+      "roomNumber": "J-1001",
+      "description": "Information and reception desk for visitors and guests.",
+      "openingHours": {
+        "monday": "08:00-15:30",
+        "tuesday": "08:00-15:30",
+        "wednesday": "08:00-15:30",
+        "thursday": "08:00-15:30",
+        "friday": "08:00-14:00",
+        "saturday": "Closed",
+        "sunday": "Closed"
+      },
+      "coordinates": {
+        "x": 0.20,
+        "y": 0.40
+      },
+      "tags": ["service", "information", "visitors"]
+    },
+    {
+      "id": "J3_COMPUTER_LAB",
+      "name": "Computer Lab J3",
+      "type": "lab",
+      "buildingId": "J",
+      "buildingName": "Hus J",
+      "floor": 3,
+      "roomNumber": "J-3405",
+      "description": "Computer lab with desktop PCs for programming and coursework.",
+      "openingHours": {
+        "monday": "08:00-18:00",
+        "tuesday": "08:00-18:00",
+        "wednesday": "08:00-18:00",
+        "thursday": "08:00-18:00",
+        "friday": "08:00-16:00",
+        "saturday": "Closed",
+        "sunday": "Closed"
+      },
+      "coordinates": {
+        "x": 0.70,
+        "y": 0.35
+      },
+      "tags": ["lab", "computers", "programming"]
+    },
+    {
+      "id": "J3_STUDY_LOUNGE",
+      "name": "J3 Study Lounge",
+      "type": "study_area",
+      "buildingId": "J",
+      "buildingName": "Hus J",
+      "floor": 3,
+      "roomNumber": "J-3412",
+      "description": "Informal study lounge with sofas and group tables.",
+      "openingHours": {
+        "monday": "08:00-20:00",
+        "tuesday": "08:00-20:00",
+        "wednesday": "08:00-20:00",
+        "thursday": "08:00-20:00",
+        "friday": "08:00-18:00",
+        "saturday": "Closed",
+        "sunday": "Closed"
+      },
+      "coordinates": {
+        "x": 0.50,
+        "y": 0.55
+      },
+      "tags": ["study", "lounge", "group work"]
+    },
+    {
+      "id": "J3_STUDENT_ADVISOR",
+      "name": "Student Advisor Office",
+      "type": "service",
+      "buildingId": "J",
+      "buildingName": "Hus J",
+      "floor": 3,
+      "roomNumber": "J-3420",
+      "description": "Office for study counseling and academic advising.",
+      "openingHours": {
+        "monday": "09:00-15:00",
+        "tuesday": "09:00-15:00",
+        "wednesday": "09:00-15:00",
+        "thursday": "09:00-15:00",
+        "friday": "09:00-12:00",
+        "saturday": "Closed",
+        "sunday": "Closed"
+      },
+      "coordinates": {
+        "x": 0.30,
+        "y": 0.30
+      },
+      "tags": ["service", "advising", "student"]
+    }
+  ]
+}
