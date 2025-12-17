@@ -1,5 +1,5 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <style name="Theme.Campus360" parent="Theme.AppCompat.Light.NoActionBar">
+    <style name="Theme.Campus360" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <item name="colorPrimary">@color/bth_teal</item>
         <item name="colorPrimaryDark">@color/bth_teal_dark</item>
         <item name="colorAccent">@color/bth_teal</item>
@@ -10,5 +10,7 @@
 
         <item name="titleTextColor">@color/bth_white</item>
         <item name="colorControlNormal">@color/bth_teal</item>
+        <item name="windowSplashScreenBackground">@color/bth_teal</item>
+<!--        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_home</item> <item name="postSplashScreenTheme">@style/Theme.Campus360</item>-->
     </style>
 </resources>
