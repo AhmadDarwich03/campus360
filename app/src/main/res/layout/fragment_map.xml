@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="utf-8"?>
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -9,7 +8,7 @@
         android:id="@+id/searchBar"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:hint="Search for a room..."
+        android:hint="@string/search_for_a_room_hint"
         app:boxBackgroundMode="outline"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -29,7 +28,7 @@
         android:layout_width="36dp"
         android:layout_height="36dp"
         android:background="@android:color/transparent"
-        android:contentDescription="Filter rooms"
+        android:contentDescription="@string/filter_rooms_content_description"
         android:src="@drawable/ic_filter_list"
         app:tint="@android:color/darker_gray"
         app:layout_constraintTop_toTopOf="@id/searchBar"
@@ -52,7 +51,8 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:scaleType="fitCenter"
-            android:src="@drawable/map_hus_h_plan2_clean" />
+            android:src="@drawable/map_hus_h_plan2_clean"
+            android:contentDescription="@string/floor_map_content_description" />
 
 <!--        <TextView-->
 <!--            android:id="@+id/emptyStateText"-->
@@ -71,7 +71,7 @@
         android:id="@+id/btnFloor1"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Floor 1"
+        android:text="@string/floor_1_button_text"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         android:layout_marginBottom="80dp"
@@ -81,7 +81,7 @@
         android:id="@+id/btnFloor2"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Floor 2"
+        android:text="@string/floor_2_button_text"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toEndOf="@id/btnFloor1"
         android:layout_marginBottom="80dp"
@@ -91,7 +91,7 @@
         android:id="@+id/btnFloor3"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Floor 3"
+        android:text="@string/floor_3_button_text"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toEndOf="@id/btnFloor2"
         android:layout_marginBottom="80dp"

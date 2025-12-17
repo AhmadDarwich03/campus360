@@ -18,22 +18,16 @@ class MapFragment : Fragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View? {
-        // Lie ce fragment au fichier fragment_map.xml
         return inflater.inflate(R.layout.fragment_map, container, false)
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        // Récupérer l’ImageView de la carte
         floorMapImageView = view.findViewById(R.id.floorMap)
 
-        // ➜ Par défaut, on affiche l'étage 1 (exemple)
         updateFloor(1)
 
-        // -----------------------------
-        // TEST : Boutons pour changer d’étage
-        // -----------------------------
 
         val btnFloor1: Button? = view.findViewById(R.id.btnFloor1)
         val btnFloor2: Button? = view.findViewById(R.id.btnFloor2)
@@ -44,7 +38,6 @@ class MapFragment : Fragment() {
         btnFloor3?.setOnClickListener { updateFloor(3) }
     }
 
-    /** Met à jour l’image de fond en fonction de l’étage */
     fun updateFloor(floor: Int) {
         val drawableRes = getDrawableForFloor(floor)
         floorMapImageView?.setImageResource(drawableRes)
@@ -53,7 +46,6 @@ class MapFragment : Fragment() {
         floorMapImageView?.tag = drawableRes
     }
 
-    /** Associe un numéro d’étage à l’image correspondante */
     @DrawableRes
     private fun getDrawableForFloor(floor: Int): Int {
         return when (floor) {

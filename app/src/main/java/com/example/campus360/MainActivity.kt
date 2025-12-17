@@ -43,18 +43,15 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     private val fullList = MockData.locationList
     private lateinit var bottomNav: BottomNavigationView
 
-    // --- CONTAINERS ---
     private lateinit var homeContainer: LinearLayout
     private lateinit var favoritesContainer: LinearLayout
     private lateinit var settingsContainer: ScrollView
     private lateinit var mapsWrapper: FrameLayout
 
-    // Map specifika containers
     private lateinit var googleMapContainer: FrameLayout
     private lateinit var indoorMapContainer: FrameLayout
     private lateinit var btnToggleMap: Button
 
-    // --- MAP VARIABLES ---
     private var googleMap: GoogleMap? = null
     private var isShowingIndoor = false
 
@@ -62,11 +59,9 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        // --- HOME SCREEN LIST SETUP ---
         val recyclerView = findViewById<RecyclerView>(R.id.recyclerView)
         recyclerView.layoutManager = LinearLayoutManager(this)
 
-        // Här har du logiken för hemskärmen (den fungerade redan)
         adapter = CampusAdapter(fullList) { selectedLocation ->
             Toast.makeText(this, "Navigating to: ${selectedLocation.name}", Toast.LENGTH_SHORT).show()
         }
@@ -92,19 +87,16 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         indoorMapContainer = findViewById(R.id.indoor_map_container)
         btnToggleMap = findViewById(R.id.btn_toggle_map)
 
-        // --- FAVORITES SETUP (HÄR ÄR FIXEN) ---
         val favoriteLocations = fullList.filter { it.isFavorite }
         val favRecyclerView = findViewById<RecyclerView>(R.id.favoritesRecyclerView)
         favRecyclerView.layoutManager = LinearLayoutManager(this)
 
-        // JAG LADE TILL "TOAST"-KODEN HÄR INNANFÖR KLAMRARNA { }
         favoritesAdapter = CampusAdapter(favoriteLocations) { selectedLocation ->
             Toast.makeText(this, "Navigating to: ${selectedLocation.name}", Toast.LENGTH_SHORT).show()
         }
 
         favRecyclerView.adapter = favoritesAdapter
 
-        // --- MAP SETUP ---
         setupGoogleMap()
         setupIndoorFragment()
 
@@ -120,7 +112,6 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             AppCompatDelegate.setDefaultNightMode(mode)
         }
 
-        // Språkval
         val languageGroup = findViewById<RadioGroup>(R.id.languageGroup)
         languageGroup.setOnCheckedChangeListener { _, checkedId ->
             if (checkedId == R.id.radioSwedish) {
@@ -179,7 +170,6 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
     private fun updateFavoritesList() {
-        // Uppdatera listan så att den alltid är aktuell
         val latestFavorites = fullList.filter { it.isFavorite }
         favoritesAdapter.updateList(latestFavorites)
     }

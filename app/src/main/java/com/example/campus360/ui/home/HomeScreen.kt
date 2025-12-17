@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun HomeScreen(
     onNavigateToSearch: () -> Unit,
-    onNavigateToMap: (String) -> Unit // <--- NEW: Logic to handle map clicks
+    onNavigateToMap: (String) -> Unit
 ) {
     Column(
         modifier = Modifier

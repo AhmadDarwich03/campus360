@@ -18,7 +18,6 @@ class CampusAdapter(
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
-        // We use a built-in Android layout (simple_list_item_2) so we don't have to design a row
         val view = LayoutInflater.from(parent.context)
             .inflate(android.R.layout.simple_list_item_2, parent, false)
         return ViewHolder(view)
@@ -33,7 +32,6 @@ class CampusAdapter(
 
     override fun getItemCount() = locationList.size
 
-    // This helper function lets us update the list when searching
     fun updateList(newList: List<CampusLocation>) {
         locationList = newList
         notifyDataSetChanged()

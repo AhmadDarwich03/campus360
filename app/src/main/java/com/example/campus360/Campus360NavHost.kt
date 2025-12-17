@@ -12,7 +12,6 @@ import androidx.navigation.navArgument
 import com.example.campus360.ui.home.HomeScreen
 import com.example.campus360.ui.search.SearchScreen
 
-// Define your screens/routes here
 sealed class Screen(val route: String) {
     data object Home : Screen("home")
     data object Search : Screen("search")
@@ -37,7 +36,6 @@ fun Campus360NavHost(
                 onNavigateToSearch = {
                     navController.navigate(Screen.Search.route)
                 },
-                // THIS WAS MISSING: Pass the logic to open the map
                 onNavigateToMap = { floorId ->
                     navController.navigate(Screen.Map.createRoute(floorId))
                 }
