@@ -4,23 +4,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
 import android.widget.FrameLayout
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.livedata.observeAsState
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.dp
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import com.example.campus360.R
@@ -29,13 +13,24 @@ import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.OnMapReadyCallback
 import com.google.android.gms.maps.SupportMapFragment
+import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.Marker
 import com.google.android.gms.maps.model.MarkerOptions
+import com.google.maps.android.data.geojson.GeoJsonLayer
+import com.google.maps.android.data.geojson.GeoJsonPoint
+import com.google.maps.android.data.geojson.GeoJsonPolygon
+import org.json.JSONException
+import java.io.IOException
 
 class MapFragment : Fragment(), OnMapReadyCallback {
 
     private val viewModel: MapViewModel by viewModels()
     private var googleMap: GoogleMap? = null
+
+    // Lists to keep track of indoor markers so we can remove them later
+    private var indoorLayer: GeoJsonLayer? = null
+    private val indoorMarkers = mutableListOf<Marker>()
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -47,8 +42,6 @@ class MapFragment : Fragment(), OnMapReadyCallback {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        val googleMapContainer = view.findViewById<FrameLayout>(R.id.google_map_container)
-        val indoorMapContainer = view.findViewById<ComposeView>(R.id.indoor_map_container)
         val toggleButton = view.findViewById<android.widget.Button>(R.id.btn_toggle_map)
 
         val mapFragment = childFragmentManager.findFragmentById(R.id.google_map_container) as? SupportMapFragment
@@ -57,111 +50,164 @@ class MapFragment : Fragment(), OnMapReadyCallback {
             }
         mapFragment.getMapAsync(this)
 
-        if (toggleButton == null || indoorMapContainer == null) return
+        if (toggleButton == null) return
 
+        // --- TOGGLE LOGIC ---
         viewModel.isIndoorMode.observe(viewLifecycleOwner) { isIndoor ->
+            if (googleMap == null) return@observe
+
             if (isIndoor) {
-                indoorMapContainer.visibility = View.VISIBLE
-                googleMapContainer.visibility = View.GONE
+                // INDOOR MODE
                 toggleButton.text = "Show Outdoor Map"
 
-                indoorMapContainer.setContent {
-                    IndoorMapScreen(viewModel)
-                }
+                // 1. Clean Background (No Satellite/Roads)
+                googleMap?.mapType = GoogleMap.MAP_TYPE_NONE
+
+                // 2. Show GeoJSON Rooms & Labels
+                showIndoorLayer()
+
+                // 3. Zoom In Tight to the Building
+                val buildingLocation = LatLng(56.1828, 15.5905)
+                googleMap?.animateCamera(CameraUpdateFactory.newLatLngZoom(buildingLocation, 19f))
+
             } else {
-                indoorMapContainer.visibility = View.GONE
-                googleMapContainer.visibility = View.VISIBLE
+                // OUTDOOR MODE
                 toggleButton.text = "Show Indoor Plans"
+
+                // 1. Restore Normal Map
+                googleMap?.mapType = GoogleMap.MAP_TYPE_NORMAL
+
+                // 2. Remove Indoor Rooms/Labels
+                removeIndoorLayer()
+
+                // 3. Zoom Out to Campus Overview
+                val campusView = LatLng(56.181200, 15.590100)
+                googleMap?.animateCamera(CameraUpdateFactory.newLatLngZoom(campusView, 16f))
             }
         }
 
         toggleButton.setOnClickListener {
             viewModel.toggleMapMode()
         }
-
-        viewModel.locations.observe(viewLifecycleOwner) { locations ->
-            if (googleMap != null) {
-                updateMapMarkers(locations)
-            }
-        }
     }
 
     override fun onMapReady(map: GoogleMap) {
         googleMap = map
 
-        viewModel.locations.value?.let {
-            updateMapMarkers(it)
-        }
+        // INSTANTLY Move Camera to Campus (Prevents "Globe View")
+        val campusStart = LatLng(56.181200, 15.590100)
+        map.moveCamera(CameraUpdateFactory.newLatLngZoom(campusStart, 16f))
 
-        val startLoc = LatLng(56.181200, 15.590100)
-        map.moveCamera(CameraUpdateFactory.newLatLngZoom(startLoc, 17f))
+        // Note: Uncomment below if you want the "Main Building" red marker back in Outdoor mode
+        // viewModel.locations.value?.let { updateMapMarkers(it) }
     }
 
-    private fun updateMapMarkers(locations: List<CampusLocation>) {
-        googleMap?.clear()
+    // --- HELPER: SHOW INDOOR MAP ---
+    private fun showIndoorLayer() {
+        if (googleMap == null) return
+        try {
+            if (indoorLayer == null) {
+                indoorLayer = GeoJsonLayer(googleMap, R.raw.campus_geo, context)
 
+                // Style: Blue Outline, Transparent Fill
+                val polygonStyle = indoorLayer?.defaultPolygonStyle
+                polygonStyle?.strokeColor = android.graphics.Color.BLUE
+                polygonStyle?.strokeWidth = 3f
+                polygonStyle?.fillColor = 0x220000FF
+
+                // Hide default points so we can add our own clickable ones
+                val pointStyle = indoorLayer?.defaultPointStyle
+                pointStyle?.isVisible = false
+            }
+            indoorLayer?.addLayerToMap()
+
+            // PROCESS FEATURES (Rooms & Exits)
+            for (feature in indoorLayer?.features ?: emptyList()) {
+
+                // 1. HANDLE ROOM LABELS (Polygons)
+                if (feature.geometry is GeoJsonPolygon && feature.hasProperty("name")) {
+                    val roomName = feature.getProperty("name")
+                    val polygon = feature.geometry as GeoJsonPolygon
+
+                    // Calculate Center of the Room
+                    val centerPos = getPolygonCenter(polygon.coordinates[0])
+
+                    // Add Blue Text Marker
+                    val marker = googleMap?.addMarker(
+                        MarkerOptions()
+                            .position(centerPos)
+                            .title(roomName)
+                            .icon(BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_AZURE))
+                    )
+                    marker?.showInfoWindow() // Auto-show label
+                    if (marker != null) indoorMarkers.add(marker)
+                }
+
+                // 2. HANDLE EXITS & MICROWAVES (Points)
+                if (feature.geometry is GeoJsonPoint && feature.hasProperty("name")) {
+                    val pointName = feature.getProperty("name")
+                    val point = feature.geometry as GeoJsonPoint
+
+                    // Add Red Clickable Marker
+                    val marker = googleMap?.addMarker(
+                        MarkerOptions()
+                            .position(point.coordinates)
+                            .title(pointName)
+                            .icon(BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_RED))
+                    )
+                    if (marker != null) indoorMarkers.add(marker)
+                }
+            }
+
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    // --- HELPER: REMOVE INDOOR MAP ---
+    private fun removeIndoorLayer() {
+        indoorLayer?.removeLayerFromMap()
+        for (marker in indoorMarkers) {
+            marker.remove()
+        }
+        indoorMarkers.clear()
+    }
+
+    // --- HELPER: MATH FOR CENTERING LABELS ---
+    private fun getPolygonCenter(coordinates: List<LatLng>): LatLng {
+        if (coordinates.isEmpty()) return LatLng(0.0, 0.0)
+
+        var minLat = Double.MAX_VALUE
+        var maxLat = Double.MIN_VALUE
+        var minLng = Double.MAX_VALUE
+        var maxLng = Double.MIN_VALUE
+
+        for (point in coordinates) {
+            if (point.latitude < minLat) minLat = point.latitude
+            if (point.latitude > maxLat) maxLat = point.latitude
+            if (point.longitude < minLng) minLng = point.longitude
+            if (point.longitude > maxLng) maxLng = point.longitude
+        }
+
+        val centerLat = (minLat + maxLat) / 2
+        val centerLng = (minLng + maxLng) / 2
+        return LatLng(centerLat, centerLng)
+    }
+
+    // Unused logic for outdoor markers (with !! safety fix included just in case)
+    private fun updateMapMarkers(locations: List<CampusLocation>) {
+        if (viewModel.isIndoorMode.value == true) return
+
+        googleMap?.clear()
         for (location in locations) {
             if (location.latitude != null && location.longitude != null) {
-                val position = LatLng(location.latitude, location.longitude)
                 googleMap?.addMarker(
                     MarkerOptions()
-                        .position(position)
+                        .position(LatLng(location.latitude!!, location.longitude!!))
                         .title(location.name)
                         .snippet(location.type)
                 )
             }
         }
-    }
-}
-
-@Composable
-fun IndoorMapScreen(viewModel: MapViewModel) {
-    val currentFloor = viewModel.selectedFloor.observeAsState(initial = 1)
-
-    Box(modifier = Modifier.fillMaxSize().background(Color.White)) {
-
-        val imageRes = when (currentFloor.value) {
-            1 -> R.drawable.floor_1
-            2 -> R.drawable.floor_2
-            3 -> R.drawable.floor_3
-            else -> R.drawable.floor_1
-        }
-
-        if (imageRes == 0) {
-            Text("Missing Floor Image", Modifier.align(Alignment.Center))
-        } else {
-            Image(
-                painter = painterResource(id = imageRes),
-                contentDescription = "Floor Map",
-                modifier = Modifier.fillMaxSize().padding(16.dp)
-            )
-        }
-
-        // Floor Buttons Cluster
-        Row(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 80.dp), // Keeps them just above the "Show Outdoor Map" button
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            FloorButton(text = "Floor 1", isActive = currentFloor.value == 1) { viewModel.selectFloor(1) }
-            FloorButton(text = "Floor 2", isActive = currentFloor.value == 2) { viewModel.selectFloor(2) }
-            FloorButton(text = "Floor 3", isActive = currentFloor.value == 3) { viewModel.selectFloor(3) }
-        }
-    }
-}
-
-@Composable
-fun FloorButton(text: String, isActive: Boolean, onClick: () -> Unit) {
-    androidx.compose.material3.Button(
-        onClick = onClick,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = if (isActive) colorResource(id = R.color.bth_teal_dark) else colorResource(id = R.color.bth_teal),
-            contentColor = Color.White
-        ),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
-    ) {
-        Text(text = text)
     }
 }
