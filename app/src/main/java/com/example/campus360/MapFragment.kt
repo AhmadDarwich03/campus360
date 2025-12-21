@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import com.example.campus360.R
+import com.example.campus360.util.RouteUtils // Ensure this matches your package structure
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.OnMapReadyCallback
@@ -44,6 +45,9 @@ class MapFragment : Fragment(), OnMapReadyCallback {
     private val endButtonText = mutableStateOf("End: [ Tap to Select ]")
     private val isNavigatingState = mutableStateOf(false)
     private val isMenuMinimized = mutableStateOf(false)
+
+    // --- NEW: Instruction Text State ---
+    private val currentInstructionText = mutableStateOf("Follow the path")
 
     // Layers
     private var indoorLayer: GeoJsonLayer? = null
@@ -82,20 +86,42 @@ class MapFragment : Fragment(), OnMapReadyCallback {
                 showIndoorLayer()
 
                 indoorMapContainer.visibility = View.VISIBLE
+
                 indoorMapContainer.setContent {
                     NavigationControls(
                         startText = startButtonText.value,
                         endText = endButtonText.value,
+                        // --- PASS THE INSTRUCTION HERE ---
+                        currentInstruction = currentInstructionText.value,
                         isNavigating = isNavigatingState.value,
                         isMinimized = isMenuMinimized.value,
-                        onStartClick = {
-                            currentMode = SelectionMode.PICK_START
-                            Toast.makeText(context, "Tap a Room or Exit on the map", Toast.LENGTH_SHORT).show()
+
+                        // Handle result from "Start" Search
+                        onStartSelected = { location ->
+                            // Convert Double coordinates to LatLng
+                            val pos = LatLng(location.latitude!!, location.longitude!!)
+
+                            // Fly camera to the room
+                            googleMap?.animateCamera(CameraUpdateFactory.newLatLngZoom(pos, 20f))
+
+                            // Update State
+                            startLocation = pos
+                            startButtonText.value = "Start: ${location.name}"
+                            currentMode = SelectionMode.NONE
+                            checkAndDrawPath()
                         },
-                        onEndClick = {
-                            currentMode = SelectionMode.PICK_END
-                            Toast.makeText(context, "Tap a destination on the map", Toast.LENGTH_SHORT).show()
+
+                        // Handle result from "End" Search
+                        onEndSelected = { location ->
+                            val pos = LatLng(location.latitude!!, location.longitude!!)
+                            googleMap?.animateCamera(CameraUpdateFactory.newLatLngZoom(pos, 20f))
+
+                            endLocation = pos
+                            endButtonText.value = "End: ${location.name}"
+                            currentMode = SelectionMode.NONE
+                            checkAndDrawPath()
                         },
+
                         onClearClick = { clearNavigation() },
                         onToggleMinimize = { isMenuMinimized.value = !isMenuMinimized.value }
                     )
@@ -125,7 +151,7 @@ class MapFragment : Fragment(), OnMapReadyCallback {
         val campusStart = LatLng(56.181200, 15.590100)
         map.moveCamera(CameraUpdateFactory.newLatLngZoom(campusStart, 16f))
 
-        // --- NEW: Camera Idle Listener for Zoom Logic ---
+        // --- Camera Idle Listener for Zoom Logic ---
         map.setOnCameraIdleListener {
             if (viewModel.isIndoorMode.value == true) {
                 updateMarkerVisibility()
@@ -148,7 +174,7 @@ class MapFragment : Fragment(), OnMapReadyCallback {
         }
     }
 
-    // --- NEW: Toggle visibility based on Zoom Level ---
+    // --- Toggle visibility based on Zoom Level ---
     private fun updateMarkerVisibility() {
         val currentZoom = googleMap?.cameraPosition?.zoom ?: return
         val showText = currentZoom >= TEXT_VISIBILITY_ZOOM_THRESHOLD
@@ -156,7 +182,7 @@ class MapFragment : Fragment(), OnMapReadyCallback {
         for (marker in indoorMarkers) {
             when (marker.tag) {
                 "ROOM" -> marker.isVisible = showText
-                "POI" -> marker.isVisible = true // Always keep dots visible (or set a lower threshold)
+                "POI" -> marker.isVisible = true // Always keep dots visible
             }
         }
     }
@@ -165,6 +191,12 @@ class MapFragment : Fragment(), OnMapReadyCallback {
         if (isNavigatingState.value) {
             Toast.makeText(context, "Clear route first to select new points.", Toast.LENGTH_SHORT).show()
             return
+        }
+
+        // Note: With the new Search UI, currentMode might usually be NONE.
+        // You can add logic here if you want to allow tapping the map to override the search.
+        if (currentMode == SelectionMode.NONE) {
+            Toast.makeText(context, "Use the search menu or clear navigation first.", Toast.LENGTH_SHORT).show()
         }
 
         when (currentMode) {
@@ -180,9 +212,7 @@ class MapFragment : Fragment(), OnMapReadyCallback {
                 currentMode = SelectionMode.NONE
                 checkAndDrawPath()
             }
-            SelectionMode.NONE -> {
-                Toast.makeText(context, "Use the menu to select Start/End first.", Toast.LENGTH_SHORT).show()
-            }
+            else -> {}
         }
     }
 
@@ -191,6 +221,16 @@ class MapFragment : Fragment(), OnMapReadyCallback {
             val pathPoints = navigationGraph.findShortestPath(startLocation!!, endLocation!!)
             if (pathPoints.isNotEmpty()) {
                 drawPath(pathPoints)
+
+                // --- NEW: GENERATE INSTRUCTIONS ---
+                val instructions = RouteUtils.generateInstructions(pathPoints)
+                if (instructions.size > 1) {
+                    // Show the first "Action" instruction (skipping "Start Navigation")
+                    currentInstructionText.value = instructions[1].text
+                } else {
+                    currentInstructionText.value = "Follow path to destination"
+                }
+
                 isNavigatingState.value = true
                 isMenuMinimized.value = true
                 Toast.makeText(context, "Navigation Started", Toast.LENGTH_SHORT).show()
@@ -205,6 +245,7 @@ class MapFragment : Fragment(), OnMapReadyCallback {
         endLocation = null
         startButtonText.value = "Start: [ Tap to Select ]"
         endButtonText.value = "End: [ Tap to Select ]"
+        currentInstructionText.value = "Follow the path" // Reset text
         currentPathPolyline?.remove()
         currentMode = SelectionMode.NONE
         isNavigatingState.value = false
@@ -252,7 +293,6 @@ class MapFragment : Fragment(), OnMapReadyCallback {
 
             navigationGraph.buildGraph(indoorLayer!!)
             addVisualMarkers()
-            // Force an update immediately in case the camera is already zoomed out
             updateMarkerVisibility()
 
         } catch (e: Exception) { e.printStackTrace() }
@@ -293,7 +333,6 @@ class MapFragment : Fragment(), OnMapReadyCallback {
                         .zIndex(100f)
                 )
                 if (marker != null) {
-                    // --- NEW: Tag as ROOM ---
                     marker.tag = "ROOM"
                     indoorMarkers.add(marker)
                 }
@@ -313,7 +352,6 @@ class MapFragment : Fragment(), OnMapReadyCallback {
                         .zIndex(101f)
                 )
                 if (marker != null) {
-                    // --- NEW: Tag as POI ---
                     marker.tag = "POI"
                     indoorMarkers.add(marker)
                 }
