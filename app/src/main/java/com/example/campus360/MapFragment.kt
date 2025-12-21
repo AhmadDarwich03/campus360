@@ -1,6 +1,8 @@
 package com.example.campus360.ui
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Color as AndroidColor
 import android.graphics.Typeface
 import android.os.Bundle
@@ -47,6 +49,9 @@ class MapFragment : Fragment(), OnMapReadyCallback {
     private var indoorLayer: GeoJsonLayer? = null
     private val indoorMarkers = mutableListOf<Marker>()
 
+    // Zoom Threshold: Zooming out past this level hides text
+    private val TEXT_VISIBILITY_ZOOM_THRESHOLD = 18.0f
+
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
@@ -76,7 +81,6 @@ class MapFragment : Fragment(), OnMapReadyCallback {
                 googleMap?.mapType = GoogleMap.MAP_TYPE_NONE
                 showIndoorLayer()
 
-                // Render UI from the separate file
                 indoorMapContainer.visibility = View.VISIBLE
                 indoorMapContainer.setContent {
                     NavigationControls(
@@ -98,6 +102,7 @@ class MapFragment : Fragment(), OnMapReadyCallback {
                 }
 
                 val buildingLocation = LatLng(56.1828, 15.5905)
+                // Start zoomed in enough to see text (19f)
                 googleMap?.animateCamera(CameraUpdateFactory.newLatLngZoom(buildingLocation, 19f))
 
             } else {
@@ -120,8 +125,16 @@ class MapFragment : Fragment(), OnMapReadyCallback {
         val campusStart = LatLng(56.181200, 15.590100)
         map.moveCamera(CameraUpdateFactory.newLatLngZoom(campusStart, 16f))
 
+        // --- NEW: Camera Idle Listener for Zoom Logic ---
+        map.setOnCameraIdleListener {
+            if (viewModel.isIndoorMode.value == true) {
+                updateMarkerVisibility()
+            }
+        }
+
         map.setOnMarkerClickListener { clickedMarker ->
             if (viewModel.isIndoorMode.value == true) {
+                // Allow clicking even if the marker is a POI
                 processSelection(clickedMarker.title ?: "Unknown", clickedMarker.position)
                 clickedMarker.showInfoWindow()
                 true
@@ -131,6 +144,19 @@ class MapFragment : Fragment(), OnMapReadyCallback {
         map.setOnInfoWindowClickListener { clickedMarker ->
             if (viewModel.isIndoorMode.value == true) {
                 processSelection(clickedMarker.title ?: "Unknown", clickedMarker.position)
+            }
+        }
+    }
+
+    // --- NEW: Toggle visibility based on Zoom Level ---
+    private fun updateMarkerVisibility() {
+        val currentZoom = googleMap?.cameraPosition?.zoom ?: return
+        val showText = currentZoom >= TEXT_VISIBILITY_ZOOM_THRESHOLD
+
+        for (marker in indoorMarkers) {
+            when (marker.tag) {
+                "ROOM" -> marker.isVisible = showText
+                "POI" -> marker.isVisible = true // Always keep dots visible (or set a lower threshold)
             }
         }
     }
@@ -226,6 +252,8 @@ class MapFragment : Fragment(), OnMapReadyCallback {
 
             navigationGraph.buildGraph(indoorLayer!!)
             addVisualMarkers()
+            // Force an update immediately in case the camera is already zoomed out
+            updateMarkerVisibility()
 
         } catch (e: Exception) { e.printStackTrace() }
     }
@@ -233,52 +261,83 @@ class MapFragment : Fragment(), OnMapReadyCallback {
     private fun addVisualMarkers() {
         val iconGenerator = IconGenerator(context)
 
-        // --- FIX: REMOVE WHITE BOX ---
-        // 1. Set Background to null (Transparent)
+        // 1. Setup Text Style
         iconGenerator.setBackground(null)
-
-        // 2. Create a custom TextView so we can control exactly how it looks
-        // We make it BOLD and BLACK so it stands out without a box.
         val textView = TextView(context)
         textView.setTextColor(AndroidColor.BLACK)
         textView.setTypeface(null, Typeface.BOLD)
-        textView.textSize = 14f
+        textView.textSize = 12f
+        textView.setShadowLayer(3f, 0f, 0f, AndroidColor.WHITE)
+        textView.gravity = android.view.Gravity.CENTER
         iconGenerator.setContentView(textView)
 
         for (feature in indoorLayer?.features ?: emptyList()) {
+
+            // --- ROOMS (Text Labels) ---
             if (feature.geometry is GeoJsonPolygon && feature.hasProperty("name")) {
-                val roomName = feature.getProperty("name")
+                var roomName = feature.getProperty("name")
+                roomName = roomName.replace("Room ", "", ignoreCase = true).trim()
+
                 val polygon = feature.geometry as GeoJsonPolygon
                 val centerPos = getPolygonCenter(polygon.coordinates[0])
 
-                // Update text content manually
                 textView.text = roomName
-
                 val textIcon: Bitmap = iconGenerator.makeIcon()
+
                 val marker = googleMap?.addMarker(
                     MarkerOptions()
                         .position(centerPos)
-                        .title(roomName)
+                        .title(feature.getProperty("name"))
                         .icon(BitmapDescriptorFactory.fromBitmap(textIcon))
                         .anchor(0.5f, 0.5f)
                         .zIndex(100f)
                 )
-                if (marker != null) indoorMarkers.add(marker)
+                if (marker != null) {
+                    // --- NEW: Tag as ROOM ---
+                    marker.tag = "ROOM"
+                    indoorMarkers.add(marker)
+                }
             }
 
+            // --- POIS (Red Dots) ---
             if (feature.geometry is GeoJsonPoint && feature.hasProperty("name")) {
                 val pointName = feature.getProperty("name")
                 val point = feature.geometry as GeoJsonPoint
+
                 val marker = googleMap?.addMarker(
                     MarkerOptions()
                         .position(point.coordinates)
                         .title(pointName)
-                        .icon(BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_RED))
-                        .zIndex(100f)
+                        .icon(createSmallDot(AndroidColor.RED))
+                        .anchor(0.5f, 0.5f)
+                        .zIndex(101f)
                 )
-                if (marker != null) indoorMarkers.add(marker)
+                if (marker != null) {
+                    // --- NEW: Tag as POI ---
+                    marker.tag = "POI"
+                    indoorMarkers.add(marker)
+                }
             }
         }
+    }
+
+    private fun createSmallDot(color: Int): BitmapDescriptor {
+        val size = 30
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint()
+
+        paint.color = color
+        paint.style = Paint.Style.FILL
+        paint.isAntiAlias = true
+        canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
+
+        paint.color = AndroidColor.WHITE
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 4f
+        canvas.drawCircle(size / 2f, size / 2f, (size / 2f) - 2, paint)
+
+        return BitmapDescriptorFactory.fromBitmap(bitmap)
     }
 
     private fun removeIndoorLayer() {
@@ -291,14 +350,12 @@ class MapFragment : Fragment(), OnMapReadyCallback {
 
     private fun getPolygonCenter(coordinates: List<LatLng>): LatLng {
         if (coordinates.isEmpty()) return LatLng(0.0, 0.0)
-        var minLat = Double.MAX_VALUE; var maxLat = Double.MIN_VALUE
-        var minLng = Double.MAX_VALUE; var maxLng = Double.MIN_VALUE
+        var latSum = 0.0
+        var lngSum = 0.0
         for (point in coordinates) {
-            if (point.latitude < minLat) minLat = point.latitude
-            if (point.latitude > maxLat) maxLat = point.latitude
-            if (point.longitude < minLng) minLng = point.longitude
-            if (point.longitude > maxLng) maxLng = point.longitude
+            latSum += point.latitude
+            lngSum += point.longitude
         }
-        return LatLng((minLat + maxLat) / 2, (minLng + maxLng) / 2)
+        return LatLng(latSum / coordinates.size, lngSum / coordinates.size)
     }
 }
