@@ -1,6 +1,8 @@
 package com.example.campus360.ui
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Color as AndroidColor
 import android.graphics.Typeface
 import android.os.Bundle
@@ -14,6 +16,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import com.example.campus360.R
+import com.example.campus360.util.RouteUtils // Ensure this matches your package structure
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.OnMapReadyCallback
@@ -43,9 +46,15 @@ class MapFragment : Fragment(), OnMapReadyCallback {
     private val isNavigatingState = mutableStateOf(false)
     private val isMenuMinimized = mutableStateOf(false)
 
+    // --- NEW: Instruction Text State ---
+    private val currentInstructionText = mutableStateOf("Follow the path")
+
     // Layers
     private var indoorLayer: GeoJsonLayer? = null
     private val indoorMarkers = mutableListOf<Marker>()
+
+    // Zoom Threshold: Zooming out past this level hides text
+    private val TEXT_VISIBILITY_ZOOM_THRESHOLD = 18.0f
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -76,28 +85,50 @@ class MapFragment : Fragment(), OnMapReadyCallback {
                 googleMap?.mapType = GoogleMap.MAP_TYPE_NONE
                 showIndoorLayer()
 
-                // Render UI from the separate file
                 indoorMapContainer.visibility = View.VISIBLE
+
                 indoorMapContainer.setContent {
                     NavigationControls(
                         startText = startButtonText.value,
                         endText = endButtonText.value,
+                        // --- PASS THE INSTRUCTION HERE ---
+                        currentInstruction = currentInstructionText.value,
                         isNavigating = isNavigatingState.value,
                         isMinimized = isMenuMinimized.value,
-                        onStartClick = {
-                            currentMode = SelectionMode.PICK_START
-                            Toast.makeText(context, "Tap a Room or Exit on the map", Toast.LENGTH_SHORT).show()
+
+                        // Handle result from "Start" Search
+                        onStartSelected = { location ->
+                            // Convert Double coordinates to LatLng
+                            val pos = LatLng(location.latitude!!, location.longitude!!)
+
+                            // Fly camera to the room
+                            googleMap?.animateCamera(CameraUpdateFactory.newLatLngZoom(pos, 20f))
+
+                            // Update State
+                            startLocation = pos
+                            startButtonText.value = "Start: ${location.name}"
+                            currentMode = SelectionMode.NONE
+                            checkAndDrawPath()
                         },
-                        onEndClick = {
-                            currentMode = SelectionMode.PICK_END
-                            Toast.makeText(context, "Tap a destination on the map", Toast.LENGTH_SHORT).show()
+
+                        // Handle result from "End" Search
+                        onEndSelected = { location ->
+                            val pos = LatLng(location.latitude!!, location.longitude!!)
+                            googleMap?.animateCamera(CameraUpdateFactory.newLatLngZoom(pos, 20f))
+
+                            endLocation = pos
+                            endButtonText.value = "End: ${location.name}"
+                            currentMode = SelectionMode.NONE
+                            checkAndDrawPath()
                         },
+
                         onClearClick = { clearNavigation() },
                         onToggleMinimize = { isMenuMinimized.value = !isMenuMinimized.value }
                     )
                 }
 
                 val buildingLocation = LatLng(56.1828, 15.5905)
+                // Start zoomed in enough to see text (19f)
                 googleMap?.animateCamera(CameraUpdateFactory.newLatLngZoom(buildingLocation, 19f))
 
             } else {
@@ -120,8 +151,16 @@ class MapFragment : Fragment(), OnMapReadyCallback {
         val campusStart = LatLng(56.181200, 15.590100)
         map.moveCamera(CameraUpdateFactory.newLatLngZoom(campusStart, 16f))
 
+        // --- Camera Idle Listener for Zoom Logic ---
+        map.setOnCameraIdleListener {
+            if (viewModel.isIndoorMode.value == true) {
+                updateMarkerVisibility()
+            }
+        }
+
         map.setOnMarkerClickListener { clickedMarker ->
             if (viewModel.isIndoorMode.value == true) {
+                // Allow clicking even if the marker is a POI
                 processSelection(clickedMarker.title ?: "Unknown", clickedMarker.position)
                 clickedMarker.showInfoWindow()
                 true
@@ -135,10 +174,29 @@ class MapFragment : Fragment(), OnMapReadyCallback {
         }
     }
 
+    // --- Toggle visibility based on Zoom Level ---
+    private fun updateMarkerVisibility() {
+        val currentZoom = googleMap?.cameraPosition?.zoom ?: return
+        val showText = currentZoom >= TEXT_VISIBILITY_ZOOM_THRESHOLD
+
+        for (marker in indoorMarkers) {
+            when (marker.tag) {
+                "ROOM" -> marker.isVisible = showText
+                "POI" -> marker.isVisible = true // Always keep dots visible
+            }
+        }
+    }
+
     private fun processSelection(name: String, position: LatLng) {
         if (isNavigatingState.value) {
             Toast.makeText(context, "Clear route first to select new points.", Toast.LENGTH_SHORT).show()
             return
+        }
+
+        // Note: With the new Search UI, currentMode might usually be NONE.
+        // You can add logic here if you want to allow tapping the map to override the search.
+        if (currentMode == SelectionMode.NONE) {
+            Toast.makeText(context, "Use the search menu or clear navigation first.", Toast.LENGTH_SHORT).show()
         }
 
         when (currentMode) {
@@ -154,9 +212,7 @@ class MapFragment : Fragment(), OnMapReadyCallback {
                 currentMode = SelectionMode.NONE
                 checkAndDrawPath()
             }
-            SelectionMode.NONE -> {
-                Toast.makeText(context, "Use the menu to select Start/End first.", Toast.LENGTH_SHORT).show()
-            }
+            else -> {}
         }
     }
 
@@ -165,6 +221,16 @@ class MapFragment : Fragment(), OnMapReadyCallback {
             val pathPoints = navigationGraph.findShortestPath(startLocation!!, endLocation!!)
             if (pathPoints.isNotEmpty()) {
                 drawPath(pathPoints)
+
+                // --- NEW: GENERATE INSTRUCTIONS ---
+                val instructions = RouteUtils.generateInstructions(pathPoints)
+                if (instructions.size > 1) {
+                    // Show the first "Action" instruction (skipping "Start Navigation")
+                    currentInstructionText.value = instructions[1].text
+                } else {
+                    currentInstructionText.value = "Follow path to destination"
+                }
+
                 isNavigatingState.value = true
                 isMenuMinimized.value = true
                 Toast.makeText(context, "Navigation Started", Toast.LENGTH_SHORT).show()
@@ -179,6 +245,7 @@ class MapFragment : Fragment(), OnMapReadyCallback {
         endLocation = null
         startButtonText.value = "Start: [ Tap to Select ]"
         endButtonText.value = "End: [ Tap to Select ]"
+        currentInstructionText.value = "Follow the path" // Reset text
         currentPathPolyline?.remove()
         currentMode = SelectionMode.NONE
         isNavigatingState.value = false
@@ -226,6 +293,7 @@ class MapFragment : Fragment(), OnMapReadyCallback {
 
             navigationGraph.buildGraph(indoorLayer!!)
             addVisualMarkers()
+            updateMarkerVisibility()
 
         } catch (e: Exception) { e.printStackTrace() }
     }
@@ -233,52 +301,81 @@ class MapFragment : Fragment(), OnMapReadyCallback {
     private fun addVisualMarkers() {
         val iconGenerator = IconGenerator(context)
 
-        // --- FIX: REMOVE WHITE BOX ---
-        // 1. Set Background to null (Transparent)
+        // 1. Setup Text Style
         iconGenerator.setBackground(null)
-
-        // 2. Create a custom TextView so we can control exactly how it looks
-        // We make it BOLD and BLACK so it stands out without a box.
         val textView = TextView(context)
         textView.setTextColor(AndroidColor.BLACK)
         textView.setTypeface(null, Typeface.BOLD)
-        textView.textSize = 14f
+        textView.textSize = 12f
+        textView.setShadowLayer(3f, 0f, 0f, AndroidColor.WHITE)
+        textView.gravity = android.view.Gravity.CENTER
         iconGenerator.setContentView(textView)
 
         for (feature in indoorLayer?.features ?: emptyList()) {
+
+            // --- ROOMS (Text Labels) ---
             if (feature.geometry is GeoJsonPolygon && feature.hasProperty("name")) {
-                val roomName = feature.getProperty("name")
+                var roomName = feature.getProperty("name")
+                roomName = roomName.replace("Room ", "", ignoreCase = true).trim()
+
                 val polygon = feature.geometry as GeoJsonPolygon
                 val centerPos = getPolygonCenter(polygon.coordinates[0])
 
-                // Update text content manually
                 textView.text = roomName
-
                 val textIcon: Bitmap = iconGenerator.makeIcon()
+
                 val marker = googleMap?.addMarker(
                     MarkerOptions()
                         .position(centerPos)
-                        .title(roomName)
+                        .title(feature.getProperty("name"))
                         .icon(BitmapDescriptorFactory.fromBitmap(textIcon))
                         .anchor(0.5f, 0.5f)
                         .zIndex(100f)
                 )
-                if (marker != null) indoorMarkers.add(marker)
+                if (marker != null) {
+                    marker.tag = "ROOM"
+                    indoorMarkers.add(marker)
+                }
             }
 
+            // --- POIS (Red Dots) ---
             if (feature.geometry is GeoJsonPoint && feature.hasProperty("name")) {
                 val pointName = feature.getProperty("name")
                 val point = feature.geometry as GeoJsonPoint
+
                 val marker = googleMap?.addMarker(
                     MarkerOptions()
                         .position(point.coordinates)
                         .title(pointName)
-                        .icon(BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_RED))
-                        .zIndex(100f)
+                        .icon(createSmallDot(AndroidColor.RED))
+                        .anchor(0.5f, 0.5f)
+                        .zIndex(101f)
                 )
-                if (marker != null) indoorMarkers.add(marker)
+                if (marker != null) {
+                    marker.tag = "POI"
+                    indoorMarkers.add(marker)
+                }
             }
         }
+    }
+
+    private fun createSmallDot(color: Int): BitmapDescriptor {
+        val size = 30
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint()
+
+        paint.color = color
+        paint.style = Paint.Style.FILL
+        paint.isAntiAlias = true
+        canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
+
+        paint.color = AndroidColor.WHITE
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 4f
+        canvas.drawCircle(size / 2f, size / 2f, (size / 2f) - 2, paint)
+
+        return BitmapDescriptorFactory.fromBitmap(bitmap)
     }
 
     private fun removeIndoorLayer() {
@@ -291,14 +388,12 @@ class MapFragment : Fragment(), OnMapReadyCallback {
 
     private fun getPolygonCenter(coordinates: List<LatLng>): LatLng {
         if (coordinates.isEmpty()) return LatLng(0.0, 0.0)
-        var minLat = Double.MAX_VALUE; var maxLat = Double.MIN_VALUE
-        var minLng = Double.MAX_VALUE; var maxLng = Double.MIN_VALUE
+        var latSum = 0.0
+        var lngSum = 0.0
         for (point in coordinates) {
-            if (point.latitude < minLat) minLat = point.latitude
-            if (point.latitude > maxLat) maxLat = point.latitude
-            if (point.longitude < minLng) minLng = point.longitude
-            if (point.longitude > maxLng) maxLng = point.longitude
+            latSum += point.latitude
+            lngSum += point.longitude
         }
-        return LatLng((minLat + maxLat) / 2, (minLng + maxLng) / 2)
+        return LatLng(latSum / coordinates.size, lngSum / coordinates.size)
     }
 }

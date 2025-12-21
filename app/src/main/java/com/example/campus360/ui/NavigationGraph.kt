@@ -10,8 +10,10 @@ class NavigationGraph {
     // Stores the graph: Node -> List of Neighbors
     private val adjacencyList = mutableMapOf<LatLng, MutableList<LatLng>>()
 
-    // Snapping distance (in meters). If lines are within 2 meters, we connect them.
-    private val SNAP_TOLERANCE_METERS = 2.0
+    // FIX 1: Increased snapping tolerance.
+    // If you drew two lines that end within 5 meters of each other,
+    // the app will treat them as connected.
+    private val SNAP_TOLERANCE_METERS = 5.0
 
     /**
      * Reads the GeoJSON paths and builds the graph
@@ -36,17 +38,24 @@ class NavigationGraph {
     }
 
     private fun addEdge(a: LatLng, b: LatLng) {
+        // This function automatically merges points that are close together
         val nodeA = getOrAddNode(a)
         val nodeB = getOrAddNode(b)
 
         adjacencyList.putIfAbsent(nodeA, mutableListOf())
         adjacencyList.putIfAbsent(nodeB, mutableListOf())
 
-        adjacencyList[nodeA]?.add(nodeB)
-        adjacencyList[nodeB]?.add(nodeA)
+        // Prevent duplicates
+        if (adjacencyList[nodeA]?.contains(nodeB) == false) {
+            adjacencyList[nodeA]?.add(nodeB)
+        }
+        if (adjacencyList[nodeB]?.contains(nodeA) == false) {
+            adjacencyList[nodeB]?.add(nodeA)
+        }
     }
 
     private fun getOrAddNode(rawPoint: LatLng): LatLng {
+        // Check if a similar node already exists within SNAP_TOLERANCE
         for (existingNode in adjacencyList.keys) {
             if (SphericalUtil.computeDistanceBetween(rawPoint, existingNode) < SNAP_TOLERANCE_METERS) {
                 return existingNode
@@ -66,8 +75,10 @@ class NavigationGraph {
                 closestNode = node
             }
         }
-        // Only snap if reasonably close (within 10 meters)
-        return if (minDistance < 10.0) closestNode else null
+
+        // FIX 2: Increased Search Radius to 25 meters.
+        // Even if you click the center of a huge room, it will find the door.
+        return if (minDistance < 25.0) closestNode else null
     }
 
     /**
@@ -76,6 +87,8 @@ class NavigationGraph {
     fun findShortestPath(start: LatLng, end: LatLng): List<LatLng> {
         val startNode = getNearestNode(start) ?: return emptyList()
         val endNode = getNearestNode(end) ?: return emptyList()
+
+        if (startNode == endNode) return listOf(startNode)
 
         val distances = mutableMapOf<LatLng, Double>().withDefault { Double.MAX_VALUE }
         val previousNodes = mutableMapOf<LatLng, LatLng>()
@@ -99,8 +112,15 @@ class NavigationGraph {
             }
         }
 
+        // Reconstruct Path
         val path = mutableListOf<LatLng>()
         var curr: LatLng? = endNode
+
+        // If we never reached the endNode, return empty (Path Not Found)
+        if (!previousNodes.containsKey(endNode) && startNode != endNode) {
+            return emptyList()
+        }
+
         while (curr != null) {
             path.add(curr)
             curr = previousNodes[curr]
