@@ -1,4 +1,4 @@
-package com.example.campus360
+package com.example.campus360.ui
 
 import android.Manifest
 import androidx.test.espresso.Espresso.onView
@@ -8,13 +8,14 @@ import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
-import org.hamcrest.Matchers.allOf
+import com.example.campus360.MainActivity
+import com.example.campus360.R
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-class InstrumentedTest {
+class MapTest {
 
     @get:Rule
     val activityRule = ActivityScenarioRule(MainActivity::class.java)
@@ -27,47 +28,17 @@ class InstrumentedTest {
 
     @Test
     fun testMapToggleFlow() {
+        // Navigate to Map first
         onView(withId(R.id.nav_map)).perform(click())
-        Thread.sleep(2000)
+        Thread.sleep(1000) 
 
         onView(withId(R.id.btn_toggle_map))
             .check(matches(isDisplayed()))
 
         onView(withId(R.id.btn_toggle_map)).perform(click())
-        Thread.sleep(2000)
+        Thread.sleep(1000)
 
         onView(withId(R.id.indoor_map_container))
             .check(matches(isDisplayed()))
-
-        Thread.sleep(2000)
-    }
-
-    @Test
-    fun testBottomNavigation() {
-        onView(withId(R.id.nav_map)).perform(click())
-        Thread.sleep(2000)
-        onView(withId(R.id.btn_toggle_map)).check(matches(isDisplayed()))
-
-        onView(withId(R.id.nav_settings)).perform(click())
-        Thread.sleep(2000)
-
-        onView(withId(R.id.settings_container)).check(matches(isDisplayed()))
-
-        onView(withId(R.id.nav_home)).perform(click())
-        Thread.sleep(2000)
-
-        onView(allOf(withId(R.id.searchBar), isDisplayed()))
-            .check(matches(isDisplayed()))
-    }
-
-    @Test
-    fun testSettingsDisplay() {
-        onView(withId(R.id.nav_settings)).perform(click())
-        Thread.sleep(2000)
-
-        onView(withId(R.id.switchDarkMode)).check(matches(isDisplayed()))
-
-        onView(withId(R.id.languageGroup)).check(matches(isDisplayed()))
-        Thread.sleep(2000)
     }
 }
