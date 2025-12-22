@@ -11,12 +11,14 @@ class CampusLocationTest {
             id = 1,
             name = "Room E412",
             type = "Lecture Hall",
-            description = "2nd Floor"
+            description = "2nd Floor",
+            latitude = 0.0,
+            longitude = 0.0
         )
 
         Assert.assertFalse(loc.isFavorite)
-        Assert.assertNull(loc.latitude)
-        Assert.assertNull(loc.longitude)
+        Assert.assertEquals(0.0, loc.latitude, 0.0)
+        Assert.assertEquals(0.0, loc.longitude, 0.0)
     }
 
     @Test
@@ -30,7 +32,7 @@ class CampusLocationTest {
             longitude = 15.59
         )
 
-        Assert.assertEquals(56.18, loc.latitude!!, 0.0001)
-        Assert.assertEquals(15.59, loc.longitude!!, 0.0001)
+        Assert.assertEquals(56.18, loc.latitude, 0.0001)
+        Assert.assertEquals(15.59, loc.longitude, 0.0001)
     }
 }

@@ -11,10 +11,12 @@ class LocationFilterTest {
             id = 1,
             name = "Room E412",
             type = "Lecture Hall",
-            description = "2nd Floor"
+            description = "2nd Floor",
+            latitude = 0.0,
+            longitude = 0.0
         ),
-        CampusLocation(id = 2, name = "Library", type = "POI", description = "Building A"),
-        CampusLocation(id = 3, name = "Cafe 1", type = "Cafeteria", description = "Ground Floor"),
+        CampusLocation(id = 2, name = "Library", type = "POI", description = "Building A", latitude = 0.0, longitude = 0.0),
+        CampusLocation(id = 3, name = "Cafe 1", type = "Cafeteria", description = "Ground Floor", latitude = 0.0, longitude = 0.0),
     )
 
     @Test
