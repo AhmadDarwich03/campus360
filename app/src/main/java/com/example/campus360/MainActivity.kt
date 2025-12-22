@@ -3,11 +3,7 @@ package com.example.campus360
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.View
-import android.widget.Button
-import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.RadioGroup
@@ -15,170 +11,172 @@ import android.widget.ScrollView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.ComposeView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.campus360.data.MockData
 import com.example.campus360.ui.MapFragment
+import com.example.campus360.ui.home.HomeScreen
+import com.example.campus360.ui.home.LocationDetailScreen
+import com.example.campus360.ui.search.SearchScreen
+import com.example.campus360.ui.theme.Campus360Theme
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.switchmaterial.SwitchMaterial
 
-class MainActivity : AppCompatActivity() { // Removed OnMapReadyCallback (MapFragment handles it now)
+class MainActivity : AppCompatActivity() {
 
-    companion object {
-        private const val LOCATION_PERMISSION_REQUEST_CODE = 1001
-    }
-
-    private lateinit var adapter: CampusAdapter
-    private lateinit var favoritesAdapter: CampusAdapter
-
-    private val fullList = MockData.locationList
     private lateinit var bottomNav: BottomNavigationView
-
     private lateinit var homeContainer: LinearLayout
     private lateinit var favoritesContainer: LinearLayout
     private lateinit var settingsContainer: ScrollView
     private lateinit var mapsWrapper: FrameLayout
 
+    // Keep a reference to the map fragment so we can control it
+    private var mapFragment: MapFragment? = null
+
+    // For Favorites Logic (Old Style)
+    private lateinit var favoritesAdapter: CampusAdapter
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        // --- 1. SETUP RECYCLERVIEWS ---
-        val recyclerView = findViewById<RecyclerView>(R.id.recyclerView)
-        recyclerView.layoutManager = LinearLayoutManager(this)
-        adapter = CampusAdapter(fullList) { selectedLocation ->
-            Toast.makeText(this, "Navigating to: ${selectedLocation.name}", Toast.LENGTH_SHORT).show()
-        }
-        recyclerView.adapter = adapter
-
-        val favRecyclerView = findViewById<RecyclerView>(R.id.favoritesRecyclerView)
-        favRecyclerView.layoutManager = LinearLayoutManager(this)
-        val favoriteLocations = fullList.filter { it.isFavorite }
-        favoritesAdapter = CampusAdapter(favoriteLocations) { selectedLocation ->
-            Toast.makeText(this, "Navigating to: ${selectedLocation.name}", Toast.LENGTH_SHORT).show()
-        }
-        favRecyclerView.adapter = favoritesAdapter
-
-        // --- 2. SEARCH BAR ---
-        val searchBar = findViewById<EditText>(R.id.searchBar)
-        searchBar.addTextChangedListener(object : TextWatcher {
-            override fun afterTextChanged(s: Editable?) { filter(s.toString()) }
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-        })
-
-        // --- 3. FIND CONTAINERS ---
+        // --- 1. SETUP VIEWS ---
         homeContainer = findViewById(R.id.home_container)
         favoritesContainer = findViewById(R.id.favorites_container)
         settingsContainer = findViewById(R.id.settings_container)
         mapsWrapper = findViewById(R.id.maps_wrapper)
         bottomNav = findViewById(R.id.bottom_navigation)
 
-        // --- 4. MAP INIT (The Critical Fix) ---
-        // We add MapFragment once. It handles all the map logic (Indoor/Outdoor/Buttons).
+        // Hide the old XML Search Bar if present (since Compose has its own)
+        findViewById<View>(R.id.searchBar)?.visibility = View.GONE
+
+        // --- 2. SETUP MAP FRAGMENT ---
         if (savedInstanceState == null) {
+            mapFragment = MapFragment()
             supportFragmentManager.beginTransaction()
-                .add(R.id.maps_wrapper, MapFragment())
+                .replace(R.id.maps_wrapper, mapFragment!!)
                 .commit()
+        } else {
+            mapFragment = supportFragmentManager.findFragmentById(R.id.maps_wrapper) as? MapFragment
         }
 
-        // --- 5. SETTINGS LOGIC ---
-        val switchDarkMode = findViewById<SwitchMaterial>(R.id.switchDarkMode)
-        switchDarkMode.isChecked = AppCompatDelegate.getDefaultNightMode() == AppCompatDelegate.MODE_NIGHT_YES
-        switchDarkMode.setOnCheckedChangeListener { _, isChecked ->
-            val mode = if (isChecked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
-            AppCompatDelegate.setDefaultNightMode(mode)
-        }
+        // --- 3. INJECT COMPOSE INTO HOME CONTAINER ---
+        // This replaces the old RecyclerView with the fancy new Compose Screens
+        val composeView = ComposeView(this).apply {
+            setContent {
+                Campus360Theme {
+                    // Simple State to switch between Home List, Search, and Details
+                    var currentScreen by remember { mutableStateOf("home") }
+                    var selectedLocationId by remember { mutableStateOf(0) }
 
-        val languageGroup = findViewById<RadioGroup>(R.id.languageGroup)
-        languageGroup.setOnCheckedChangeListener { _, checkedId ->
-            if (checkedId == R.id.radioSwedish) {
-                Toast.makeText(this, "Språk: Svenska", Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(this, "Language: English", Toast.LENGTH_SHORT).show()
+                    when (currentScreen) {
+                        "home" -> {
+                            HomeScreen(
+                                onNavigateToSearch = { currentScreen = "search" },
+                                onLocationClick = { id ->
+                                    selectedLocationId = id
+                                    currentScreen = "detail"
+                                }
+                            )
+                        }
+                        "search" -> {
+                            SearchScreen(
+                                onNavigateBack = { currentScreen = "home" },
+                                // --- FIXED: Added the missing parameter here ---
+                                onLocationClick = { id ->
+                                    selectedLocationId = id
+                                    currentScreen = "detail"
+                                }
+                            )
+                        }
+                        "detail" -> {
+                            LocationDetailScreen(
+                                locationId = selectedLocationId,
+                                onNavigateBack = { currentScreen = "home" },
+                                onStartNavigation = { roomName ->
+                                    // *** THE BRIDGE ***
+                                    // 1. Switch Tabs
+                                    switchToMapTab()
+                                    // 2. Tell Map to go there
+                                    mapFragment?.startNavigationTo(roomName)
+                                }
+                            )
+                        }
+                    }
+                }
             }
         }
+        // Add the Compose view to the old LinearLayout
+        homeContainer.removeAllViews()
+        homeContainer.addView(composeView)
 
-        // --- 6. NAVIGATION ---
+        // --- 4. SETUP FAVORITES (Old XML Way) ---
+        val favRecyclerView = findViewById<RecyclerView>(R.id.favoritesRecyclerView)
+        favRecyclerView.layoutManager = LinearLayoutManager(this)
+        val favoriteLocations = MockData.locationList.filter { it.isFavorite }
+        favoritesAdapter = CampusAdapter(favoriteLocations) { selectedLocation ->
+            switchToMapTab()
+            mapFragment?.startNavigationTo(selectedLocation.name)
+        }
+        favRecyclerView.adapter = favoritesAdapter
+
+        // --- 5. SETUP SETTINGS (Old XML Way) ---
+        setupSettings()
+
+        // --- 6. NAVIGATION LOGIC ---
         bottomNav.setOnItemSelectedListener { item ->
             when (item.itemId) {
-                R.id.nav_home -> { showHome(); true }
-                R.id.nav_map -> { showMap(); true }
+                R.id.nav_home -> { showView(homeContainer); true }
+                R.id.nav_map -> { showView(mapsWrapper); true }
                 R.id.nav_saved -> {
-                    updateFavoritesList()
-                    showFavorites()
-                    true
+                    updateFavorites(); showView(favoritesContainer); true
                 }
-                R.id.nav_settings -> { showSettings(); true }
+                R.id.nav_settings -> { showView(settingsContainer); true }
                 else -> false
             }
         }
-
-        // Handle "Use My Location" button on Home Screen
-        findViewById<Button>(R.id.btn_my_location).setOnClickListener {
-            checkLocationPermission()
-        }
     }
 
-    // --- VIEW SWITCHING ---
-    private fun showHome() {
-        homeContainer.visibility = View.VISIBLE
-        mapsWrapper.visibility = View.GONE
-        favoritesContainer.visibility = View.GONE
-        settingsContainer.visibility = View.GONE
-    }
+    // --- HELPER FUNCTIONS ---
 
-    private fun showMap() {
-        homeContainer.visibility = View.GONE
-        mapsWrapper.visibility = View.VISIBLE
-        favoritesContainer.visibility = View.GONE
-        settingsContainer.visibility = View.GONE
-    }
-
-    private fun showFavorites() {
-        homeContainer.visibility = View.GONE
-        mapsWrapper.visibility = View.GONE
-        favoritesContainer.visibility = View.VISIBLE
-        settingsContainer.visibility = View.GONE
-    }
-
-    private fun showSettings() {
+    private fun showView(viewToShow: View) {
         homeContainer.visibility = View.GONE
         mapsWrapper.visibility = View.GONE
         favoritesContainer.visibility = View.GONE
-        settingsContainer.visibility = View.VISIBLE
+        settingsContainer.visibility = View.GONE
+        viewToShow.visibility = View.VISIBLE
     }
 
-    private fun updateFavoritesList() {
-        val latestFavorites = fullList.filter { it.isFavorite }
+    private fun switchToMapTab() {
+        bottomNav.selectedItemId = R.id.nav_map
+    }
+
+    private fun updateFavorites() {
+        val latestFavorites = MockData.locationList.filter { it.isFavorite }
         favoritesAdapter.updateList(latestFavorites)
     }
 
-    // --- UTILS ---
-    private fun filter(query: String) {
-        val filteredList = fullList.filter { location ->
-            location.name.contains(query, ignoreCase = true) || location.type.contains(query, ignoreCase = true)
+    private fun setupSettings() {
+        val switchDarkMode = findViewById<SwitchMaterial>(R.id.switchDarkMode)
+        if (switchDarkMode != null) {
+            switchDarkMode.isChecked = AppCompatDelegate.getDefaultNightMode() == AppCompatDelegate.MODE_NIGHT_YES
+            switchDarkMode.setOnCheckedChangeListener { _, isChecked ->
+                val mode = if (isChecked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+                AppCompatDelegate.setDefaultNightMode(mode)
+            }
         }
-        val emptyView = findViewById<LinearLayout>(R.id.empty_view)
-        val recyclerView = findViewById<RecyclerView>(R.id.recyclerView)
 
-        if (filteredList.isEmpty()) {
-            recyclerView.visibility = View.GONE
-            emptyView.visibility = View.VISIBLE
-        } else {
-            recyclerView.visibility = View.VISIBLE
-            emptyView.visibility = View.GONE
-            adapter.updateList(filteredList)
-        }
-    }
-
-    private fun checkLocationPermission() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-            Toast.makeText(this, "Location Access Granted", Toast.LENGTH_SHORT).show()
-        } else {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), LOCATION_PERMISSION_REQUEST_CODE)
+        val languageGroup = findViewById<RadioGroup>(R.id.languageGroup)
+        languageGroup?.setOnCheckedChangeListener { _, checkedId ->
+            if (checkedId == R.id.radioSwedish) {
+                Toast.makeText(this, "SprÃ¥k: Svenska", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this, "Language: English", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 }

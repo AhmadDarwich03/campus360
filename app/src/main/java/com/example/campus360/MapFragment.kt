@@ -396,4 +396,28 @@ class MapFragment : Fragment(), OnMapReadyCallback {
         }
         return LatLng(latSum / coordinates.size, lngSum / coordinates.size)
     }
+    fun startNavigationTo(roomName: String) {
+        // 1. Find the room in our data
+        val target = com.example.campus360.data.MockData.locationList.find { it.name == roomName }
+
+        if (target != null && googleMap != null) {
+            val targetPos = LatLng(target.latitude, target.longitude)
+
+            // 2. Set the Destination
+            endLocation = targetPos
+            endButtonText.value = "End: ${target.name}"
+
+            // 3. Switch to Indoor Mode if not already
+            if (viewModel.isIndoorMode.value != true) {
+                viewModel.toggleMapMode()
+            }
+
+            // 4. Move Camera
+            googleMap?.animateCamera(CameraUpdateFactory.newLatLngZoom(targetPos, 20f))
+
+            // 5. Prompt user to pick start (since we don't have GPS yet)
+            currentMode = SelectionMode.PICK_START
+            Toast.makeText(context, "Destination set! Now tap a Start Point.", Toast.LENGTH_LONG).show()
+        }
+    }
 }
