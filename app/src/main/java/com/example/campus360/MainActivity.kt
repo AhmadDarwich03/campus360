@@ -1,7 +1,5 @@
 package com.example.campus360
 
-import android.Manifest
-import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.View
 import android.widget.FrameLayout
@@ -13,13 +11,9 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.ComposeView
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
-import com.example.campus360.data.MockData
 import com.example.campus360.ui.MapFragment
 import com.example.campus360.ui.home.HomeScreen
+import com.example.campus360.ui.favorites.FavoritesScreen // Import the new screen
 import com.example.campus360.ui.home.LocationDetailScreen
 import com.example.campus360.ui.search.SearchScreen
 import com.example.campus360.ui.theme.Campus360Theme
@@ -30,15 +24,15 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var bottomNav: BottomNavigationView
     private lateinit var homeContainer: LinearLayout
-    private lateinit var favoritesContainer: LinearLayout
     private lateinit var settingsContainer: ScrollView
     private lateinit var mapsWrapper: FrameLayout
 
-    // Keep a reference to the map fragment so we can control it
+    // Reference to Map Fragment
     private var mapFragment: MapFragment? = null
 
-    // For Favorites Logic (Old Style)
-    private lateinit var favoritesAdapter: CampusAdapter
+    // State for Compose Navigation (Accessible by the Activity)
+    private val screenState = mutableStateOf("home")
+    private val selectedLocationId = mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,13 +40,9 @@ class MainActivity : AppCompatActivity() {
 
         // --- 1. SETUP VIEWS ---
         homeContainer = findViewById(R.id.home_container)
-        favoritesContainer = findViewById(R.id.favorites_container)
         settingsContainer = findViewById(R.id.settings_container)
         mapsWrapper = findViewById(R.id.maps_wrapper)
         bottomNav = findViewById(R.id.bottom_navigation)
-
-        // REMOVED: The line that caused the error (findViewById(R.id.searchBar)...)
-        // We don't need to hide it anymore because we deleted it from the XML!
 
         // --- 2. SETUP MAP FRAGMENT ---
         if (savedInstanceState == null) {
@@ -64,36 +54,45 @@ class MainActivity : AppCompatActivity() {
             mapFragment = supportFragmentManager.findFragmentById(R.id.maps_wrapper) as? MapFragment
         }
 
-        // --- 3. INJECT COMPOSE INTO HOME CONTAINER ---
+        // --- 3. INJECT COMPOSE ---
         val composeView = ComposeView(this).apply {
             setContent {
                 Campus360Theme {
-                    var currentScreen by remember { mutableStateOf("home") }
-                    var selectedLocationId by remember { mutableStateOf(0) }
+                    // Observe the Activity's screen state
+                    val currentScreen by remember { screenState }
 
                     when (currentScreen) {
                         "home" -> {
                             HomeScreen(
-                                onNavigateToSearch = { currentScreen = "search" },
+                                onNavigateToSearch = { screenState.value = "search" },
                                 onLocationClick = { id ->
-                                    selectedLocationId = id
-                                    currentScreen = "detail"
+                                    selectedLocationId.intValue = id
+                                    screenState.value = "detail"
                                 }
                             )
                         }
                         "search" -> {
                             SearchScreen(
-                                onNavigateBack = { currentScreen = "home" },
+                                onNavigateBack = { screenState.value = "home" },
                                 onLocationClick = { id ->
-                                    selectedLocationId = id
-                                    currentScreen = "detail"
+                                    selectedLocationId.intValue = id
+                                    screenState.value = "detail"
+                                }
+                            )
+                        }
+                        // NEW: Favorites Screen handled by Compose
+                        "favorites" -> {
+                            FavoritesScreen(
+                                onLocationClick = { id ->
+                                    selectedLocationId.intValue = id
+                                    screenState.value = "detail"
                                 }
                             )
                         }
                         "detail" -> {
                             LocationDetailScreen(
-                                locationId = selectedLocationId,
-                                onNavigateBack = { currentScreen = "home" },
+                                locationId = selectedLocationId.intValue,
+                                onNavigateBack = { screenState.value = "home" },
                                 onStartNavigation = { roomName ->
                                     switchToMapTab()
                                     mapFragment?.startNavigationTo(roomName)
@@ -108,28 +107,30 @@ class MainActivity : AppCompatActivity() {
         homeContainer.removeAllViews()
         homeContainer.addView(composeView)
 
-        // --- 4. SETUP FAVORITES (Old XML Way) ---
-        val favRecyclerView = findViewById<RecyclerView>(R.id.favoritesRecyclerView)
-        favRecyclerView.layoutManager = LinearLayoutManager(this)
-        val favoriteLocations = MockData.locationList.filter { it.isFavorite }
-        favoritesAdapter = CampusAdapter(favoriteLocations) { selectedLocation ->
-            switchToMapTab()
-            mapFragment?.startNavigationTo(selectedLocation.name)
-        }
-        favRecyclerView.adapter = favoritesAdapter
-
-        // --- 5. SETUP SETTINGS (Old XML Way) ---
+        // --- 4. SETTINGS ---
         setupSettings()
 
-        // --- 6. NAVIGATION LOGIC ---
+        // --- 5. NAVIGATION LOGIC ---
         bottomNav.setOnItemSelectedListener { item ->
             when (item.itemId) {
-                R.id.nav_home -> { showView(homeContainer); true }
-                R.id.nav_map -> { showView(mapsWrapper); true }
-                R.id.nav_saved -> {
-                    updateFavorites(); showView(favoritesContainer); true
+                R.id.nav_home -> {
+                    screenState.value = "home" // Switch Compose to Home
+                    showView(homeContainer)
+                    true
                 }
-                R.id.nav_settings -> { showView(settingsContainer); true }
+                R.id.nav_map -> {
+                    showView(mapsWrapper)
+                    true
+                }
+                R.id.nav_saved -> {
+                    screenState.value = "favorites" // Switch Compose to Favorites
+                    showView(homeContainer) // Show the Compose container!
+                    true
+                }
+                R.id.nav_settings -> {
+                    showView(settingsContainer)
+                    true
+                }
                 else -> false
             }
         }
@@ -138,20 +139,16 @@ class MainActivity : AppCompatActivity() {
     // --- HELPER FUNCTIONS ---
 
     private fun showView(viewToShow: View) {
+        // We hide everything...
         homeContainer.visibility = View.GONE
         mapsWrapper.visibility = View.GONE
-        favoritesContainer.visibility = View.GONE
         settingsContainer.visibility = View.GONE
+        // ...and show the one we want
         viewToShow.visibility = View.VISIBLE
     }
 
     private fun switchToMapTab() {
         bottomNav.selectedItemId = R.id.nav_map
-    }
-
-    private fun updateFavorites() {
-        val latestFavorites = MockData.locationList.filter { it.isFavorite }
-        favoritesAdapter.updateList(latestFavorites)
     }
 
     private fun setupSettings() {
