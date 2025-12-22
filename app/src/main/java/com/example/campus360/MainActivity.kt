@@ -51,8 +51,8 @@ class MainActivity : AppCompatActivity() {
         mapsWrapper = findViewById(R.id.maps_wrapper)
         bottomNav = findViewById(R.id.bottom_navigation)
 
-        // Hide the old XML Search Bar if present (since Compose has its own)
-        findViewById<View>(R.id.searchBar)?.visibility = View.GONE
+        // REMOVED: The line that caused the error (findViewById(R.id.searchBar)...)
+        // We don't need to hide it anymore because we deleted it from the XML!
 
         // --- 2. SETUP MAP FRAGMENT ---
         if (savedInstanceState == null) {
@@ -65,11 +65,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         // --- 3. INJECT COMPOSE INTO HOME CONTAINER ---
-        // This replaces the old RecyclerView with the fancy new Compose Screens
         val composeView = ComposeView(this).apply {
             setContent {
                 Campus360Theme {
-                    // Simple State to switch between Home List, Search, and Details
                     var currentScreen by remember { mutableStateOf("home") }
                     var selectedLocationId by remember { mutableStateOf(0) }
 
@@ -86,7 +84,6 @@ class MainActivity : AppCompatActivity() {
                         "search" -> {
                             SearchScreen(
                                 onNavigateBack = { currentScreen = "home" },
-                                // --- FIXED: Added the missing parameter here ---
                                 onLocationClick = { id ->
                                     selectedLocationId = id
                                     currentScreen = "detail"
@@ -98,10 +95,7 @@ class MainActivity : AppCompatActivity() {
                                 locationId = selectedLocationId,
                                 onNavigateBack = { currentScreen = "home" },
                                 onStartNavigation = { roomName ->
-                                    // *** THE BRIDGE ***
-                                    // 1. Switch Tabs
                                     switchToMapTab()
-                                    // 2. Tell Map to go there
                                     mapFragment?.startNavigationTo(roomName)
                                 }
                             )
@@ -110,7 +104,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        // Add the Compose view to the old LinearLayout
+
         homeContainer.removeAllViews()
         homeContainer.addView(composeView)
 
@@ -173,7 +167,7 @@ class MainActivity : AppCompatActivity() {
         val languageGroup = findViewById<RadioGroup>(R.id.languageGroup)
         languageGroup?.setOnCheckedChangeListener { _, checkedId ->
             if (checkedId == R.id.radioSwedish) {
-                Toast.makeText(this, "SprÃ¥k: Svenska", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Språk: Svenska", Toast.LENGTH_SHORT).show()
             } else {
                 Toast.makeText(this, "Language: English", Toast.LENGTH_SHORT).show()
             }
