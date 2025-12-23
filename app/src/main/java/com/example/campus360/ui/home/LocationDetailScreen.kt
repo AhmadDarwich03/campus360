@@ -24,17 +24,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.campus360.data.BookingItem
 import com.example.campus360.data.BookingRepository
 import com.example.campus360.data.MockData
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Date
+import java.util.Locale
 import kotlin.random.Random
 import android.widget.Toast
 
@@ -62,6 +65,10 @@ fun LocationDetailScreen(
     val bookingRepo = remember { BookingRepository() }
     var isBooking by remember { mutableStateOf(false) }
 
+    // NEW: Room availability (next bookings)
+    var isLoadingRoomBookings by remember { mutableStateOf(false) }
+    var roomBookings by remember { mutableStateOf<List<BookingItem>>(emptyList()) }
+
     var showBookingDialog by remember { mutableStateOf(false) }
     var startDateTime by remember { mutableStateOf<LocalDateTime?>(null) }
     var endDateTime by remember { mutableStateOf<LocalDateTime?>(null) }
@@ -71,6 +78,11 @@ fun LocationDetailScreen(
     fun LocalDateTime.toFirebaseTimestamp(): Timestamp {
         val instant = this.atZone(ZoneId.systemDefault()).toInstant()
         return Timestamp(Date.from(instant))
+    }
+
+    fun formatTs(ts: Timestamp): String {
+        val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+        return sdf.format(Date(ts.toDate().time))
     }
 
     fun pickDateTime(onPicked: (LocalDateTime) -> Unit) {
@@ -104,6 +116,32 @@ fun LocationDetailScreen(
             }
         }
         return
+    }
+
+    // Room document id in Firestore (room_1..room_14)
+    val roomDocId = "room_${location.id}"
+
+    fun refreshRoomBookings() {
+        if (location.type == "Exit") return
+
+        scope.launch {
+            isLoadingRoomBookings = true
+            try {
+                // Load, then filter upcoming locally (avoid extra Firestore range filters)
+                val list = bookingRepo.getRoomBookings(roomDocId)
+                val now = Timestamp.now()
+                roomBookings = list.filter { it.endTime > now }
+            } catch (e: Exception) {
+                Toast.makeText(context, "Failed to load room bookings: ${e.message}", Toast.LENGTH_LONG).show()
+            } finally {
+                isLoadingRoomBookings = false
+            }
+        }
+    }
+
+    // Load room bookings when screen opens / when location changes
+    LaunchedEffect(location.id) {
+        refreshRoomBookings()
     }
 
     Scaffold(
@@ -159,6 +197,8 @@ fun LocationDetailScreen(
                             if (currentUser == null) {
                                 onRequireLogin()
                             } else {
+                                // Refresh so overlap check is based on newest data
+                                refreshRoomBookings()
                                 showBookingDialog = true
                             }
                         },
@@ -193,7 +233,7 @@ fun LocationDetailScreen(
             }
         }
     ) { paddingValues ->
-        // MAIN CONTENT (unchanged)
+        // MAIN CONTENT (mostly unchanged)
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -240,6 +280,52 @@ fun LocationDetailScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
+            // NEW: Next bookings card (room availability)
+            if (location.type != "Exit") {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Next bookings",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        if (isLoadingRoomBookings) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator()
+                            }
+                        } else if (roomBookings.isEmpty()) {
+                            Text(
+                                text = "No upcoming bookings for this room.",
+                                fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                roomBookings.take(3).forEach { b ->
+                                    Text(
+                                        text = "${formatTs(b.startTime)}  →  ${formatTs(b.endTime)}",
+                                        fontSize = 14.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+            }
+
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -268,10 +354,21 @@ fun LocationDetailScreen(
 
     // BOOKING DIALOG
     if (showBookingDialog) {
-        val canConfirm = currentUser != null &&
-                startDateTime != null &&
+        val isTimeValid = startDateTime != null &&
                 endDateTime != null &&
                 (endDateTime!!.isAfter(startDateTime!!))
+
+        val overlaps = if (isTimeValid) {
+            val startTs = startDateTime!!.toFirebaseTimestamp()
+            val endTs = endDateTime!!.toFirebaseTimestamp()
+            roomBookings.any { existing ->
+                existing.startTime < endTs && existing.endTime > startTs
+            }
+        } else {
+            false
+        }
+
+        val canConfirm = currentUser != null && isTimeValid && !overlaps
 
         AlertDialog(
             onDismissRequest = { showBookingDialog = false },
@@ -299,6 +396,14 @@ fun LocationDetailScreen(
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
+
+                    if (overlaps) {
+                        Text(
+                            "Selected time overlaps with an existing booking.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                 }
             },
             confirmButton = {
@@ -309,24 +414,23 @@ fun LocationDetailScreen(
                         val start = startDateTime ?: return@Button
                         val end = endDateTime ?: return@Button
 
-                        // Firestore room document ids are: room_<mockId>  (example: room_11)
-                        val roomId = "room_${location.id}"
-
                         scope.launch {
                             isBooking = true
                             try {
                                 bookingRepo.createBooking(
-                                    roomId = roomId,
+                                    roomId = roomDocId,
                                     userId = user.uid,
                                     start = start.toFirebaseTimestamp(),
                                     end = end.toFirebaseTimestamp(),
-
                                 )
 
                                 // Close dialog FIRST
                                 showBookingDialog = false
                                 startDateTime = null
                                 endDateTime = null
+
+                                // Refresh availability list on the page
+                                refreshRoomBookings()
 
                                 // Then show confirmation (snackbar)
                                 Toast.makeText(context, "✅ Booking confirmed!", Toast.LENGTH_SHORT).show()
@@ -343,12 +447,10 @@ fun LocationDetailScreen(
                                     Toast.LENGTH_LONG
                                 ).show()
 
-                                // Show the real error so you know what's wrong
                                 snackbarHostState.showSnackbar(
                                     message = "❌ Booking failed: ${e.message ?: "Unknown error"}",
                                     duration = SnackbarDuration.Long
                                 )
-                                // also print to Logcat for debugging
                                 android.util.Log.e("Booking", "createBooking failed", e)
                             } finally {
                                 isBooking = false

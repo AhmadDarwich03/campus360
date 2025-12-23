@@ -24,6 +24,8 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.ui.text.style.TextOverflow
 import com.example.campus360.data.BookingRepository
+import com.example.campus360.data.BookingItem
+import com.example.campus360.data.RoomsRepository
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -38,7 +40,8 @@ fun SettingsScreen(
     currentUserEmail: String?,
     currentUserId: String?,
     onLoginClick: () -> Unit,
-    onLogoutClick: () -> Unit
+    onLogoutClick: () -> Unit,
+    onViewAllBookings: () -> Unit = {}
 ) {
     var selectedLanguage by remember { mutableStateOf("English") }
     val languages = listOf("English", "Svenska")
@@ -46,6 +49,13 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var isSeeding by remember { mutableStateOf(false) }
+
+    val bookingRepo = remember { BookingRepository() }
+    val roomsRepo = remember { RoomsRepository() }
+
+    var bookings by remember { mutableStateOf<List<BookingItem>>(emptyList()) }
+    var roomsMap by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var isLoadingBookings by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -129,12 +139,14 @@ fun SettingsScreen(
             // --- MY BOOKINGS SECTION ---
             if (currentUserId != null) {
                 val bookingRepo = remember { BookingRepository() }
+                val roomsRepo = remember { RoomsRepository() }
                 val scope = rememberCoroutineScope()
                 val context = LocalContext.current
 
                 var loadingBookings by remember { mutableStateOf(false) }
                 var deletingId by remember { mutableStateOf<String?>(null) }
                 var bookings by remember { mutableStateOf(emptyList<com.example.campus360.data.BookingItem>()) }
+                var roomsMap by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
 
                 fun formatTs(ts: com.google.firebase.Timestamp): String {
                     val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
@@ -145,6 +157,11 @@ fun SettingsScreen(
                     scope.launch {
                         loadingBookings = true
                         try {
+                            // Load rooms map once (roomId -> room name)
+                            if (roomsMap.isEmpty()) {
+                                roomsMap = roomsRepo.getRoomsMap()
+                            }
+
                             val list = bookingRepo.getUserBookings(currentUserId)
                             // Optional: keep only future/ongoing
                             val now = com.google.firebase.Timestamp.now()
@@ -189,7 +206,7 @@ fun SettingsScreen(
                                 .heightIn(max = 260.dp)
                                 .padding(8.dp)
                         ) {
-                            items(bookings) { b ->
+                            items(bookings.take(2)) { b ->
                                 Card(
                                     shape = RoundedCornerShape(10.dp),
                                     modifier = Modifier
@@ -201,8 +218,10 @@ fun SettingsScreen(
                                         modifier = Modifier.padding(12.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
+                                        val roomName = roomsMap[b.roomId] ?: b.roomId
+
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text("Room: ${b.roomId}", fontWeight = FontWeight.SemiBold)
+                                            Text("Room: $roomName", fontWeight = FontWeight.SemiBold)
                                             Text("${formatTs(b.startTime)}  →  ${formatTs(b.endTime)}")
                                         }
 
@@ -229,6 +248,16 @@ fun SettingsScreen(
                                 }
                             }
                         }
+                    }
+                }
+
+                if (bookings.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedButton(
+                        onClick = onViewAllBookings,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("View all bookings")
                     }
                 }
 

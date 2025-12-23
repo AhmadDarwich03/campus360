@@ -20,6 +20,7 @@ import com.example.campus360.ui.search.SearchScreen
 import com.example.campus360.ui.settings.SettingsScreen
 import com.example.campus360.ui.theme.Campus360Theme
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.example.campus360.ui.bookings.MyBookingsScreen
 
 class MainActivity : AppCompatActivity() {
 
@@ -64,7 +65,7 @@ class MainActivity : AppCompatActivity() {
                         if (currentUser != null && currentScreen == "login") {
                             currentScreen = "home"
                         } else if (currentUser == null && currentScreen != "login") {
-                           // Optional: Force logout? But for now let's just respect the flow
+                            // Optional: Force logout? But for now let's just respect the flow
                         }
                     }
 
@@ -73,6 +74,12 @@ class MainActivity : AppCompatActivity() {
 
                     // RENDER CONTENT
                     when (currentScreen) {
+
+                        "bookings" -> MyBookingsScreen(
+                            currentUserId = currentUser?.uid,
+                            onNavigateBack = { currentScreen = "settings" }
+                        )
+
                         "login" -> LoginScreen(
                             onLoginSuccess = { currentScreen = screenAfterLogin },
                             viewModel = authViewModel
@@ -109,14 +116,17 @@ class MainActivity : AppCompatActivity() {
                             currentUserEmail = currentUser?.email,
                             currentUserId = currentUser?.uid,
                             onLoginClick = {
-                                screenAfterLogin = "settings"
-                                screenAfterLogin = "settings"
+                                screenAfterLogin = "settings" // <-- kept only once
                                 currentScreen = "login"
                             },
                             onLogoutClick = {
                                 authViewModel.signOut()
                                 currentScreen = "settings"
+                            },
+                            onViewAllBookings = {
+                                currentScreen = "bookings"
                             }
+
                         )
 
                         "detail" -> LocationDetailScreen(
@@ -170,11 +180,11 @@ class MainActivity : AppCompatActivity() {
 
                     // Hide BottomNav on Login Screen
                     LaunchedEffect(currentScreen) {
-                         if (currentScreen == "login") {
-                             bottomNav.visibility = View.GONE
-                         } else {
-                             bottomNav.visibility = View.VISIBLE
-                         }
+                        if (currentScreen == "login") {
+                            bottomNav.visibility = View.GONE
+                        } else {
+                            bottomNav.visibility = View.VISIBLE
+                        }
                     }
                 }
             }

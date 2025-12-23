@@ -26,6 +26,7 @@ import com.google.maps.android.data.geojson.GeoJsonLayer
 import com.google.maps.android.data.geojson.GeoJsonPoint
 import com.google.maps.android.data.geojson.GeoJsonPolygon
 import com.google.maps.android.ui.IconGenerator
+import com.example.campus360.CampusRepository
 
 class MapFragment : Fragment(), OnMapReadyCallback {
 
@@ -398,7 +399,7 @@ class MapFragment : Fragment(), OnMapReadyCallback {
     }
     fun startNavigationTo(roomName: String) {
         // 1. Find the room in our data
-        val target = com.example.campus360.data.MockData.locationList.find { it.name == roomName }
+        val target = CampusRepository.getLocations().find { it.name == roomName }
 
         if (target != null && googleMap != null) {
             val targetPos = LatLng(target.latitude, target.longitude)

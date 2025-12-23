@@ -75,6 +75,29 @@ class BookingRepository(
         }
     }
 
+    // NEW: Load bookings for one room (we filter "upcoming" locally in UI to avoid extra range filters)
+    suspend fun getRoomBookings(roomId: String, limit: Long = 50): List<BookingItem> {
+        val snap = db.collection("bookings")
+            .whereEqualTo("roomId", roomId)
+            .orderBy("startTime") // uses your existing roomId + startTime index
+            .limit(limit)
+            .get()
+            .await()
+
+        return snap.documents.mapNotNull { d ->
+            val userId = d.getString("userId") ?: return@mapNotNull null
+            val start = d.getTimestamp("startTime") ?: return@mapNotNull null
+            val end = d.getTimestamp("endTime") ?: return@mapNotNull null
+
+            BookingItem(
+                id = d.id,
+                roomId = roomId,
+                userId = userId,
+                startTime = start,
+                endTime = end
+            )
+        }
+    }
 
     // Cancel booking
     suspend fun deleteBooking(bookingId: String) {
