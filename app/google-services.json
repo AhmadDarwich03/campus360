@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "357712604626",
+    "project_id": "campus360-bth",
+    "storage_bucket": "campus360-bth.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:357712604626:android:e14946497a6b9467fb2c0b",
+        "android_client_info": {
+          "package_name": "com.example.campus360"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAXG2dp3e31Y1t3NxTt7feKHq_iaueBUI4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
