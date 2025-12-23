@@ -103,8 +103,22 @@ class MainActivity : AppCompatActivity() {
                                 val mode = if (enableDark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
                                 AppCompatDelegate.setDefaultNightMode(mode)
                             },
-                            onLanguageChanged = {}
+                            onLanguageChanged = {},
+
+                            // NEW: profile info + actions
+                            currentUserEmail = currentUser?.email,
+                            currentUserId = currentUser?.uid,
+                            onLoginClick = {
+                                screenAfterLogin = "settings"
+                                screenAfterLogin = "settings"
+                                currentScreen = "login"
+                            },
+                            onLogoutClick = {
+                                authViewModel.signOut()
+                                currentScreen = "settings"
+                            }
                         )
+
                         "detail" -> LocationDetailScreen(
                             locationId = selectedLocationId,
                             onNavigateBack = { currentScreen = "home" },
