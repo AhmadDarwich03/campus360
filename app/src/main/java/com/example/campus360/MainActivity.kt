@@ -4,13 +4,15 @@ import android.os.Bundle
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.ComposeView
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.campus360.ui.AuthViewModel
 import com.example.campus360.ui.MapFragment
+import com.example.campus360.ui.auth.LoginScreen
 import com.example.campus360.ui.favorites.FavoritesScreen
 import com.example.campus360.ui.home.HomeScreen
 import com.example.campus360.ui.home.LocationDetailScreen
@@ -18,6 +20,7 @@ import com.example.campus360.ui.search.SearchScreen
 import com.example.campus360.ui.settings.SettingsScreen
 import com.example.campus360.ui.theme.Campus360Theme
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.example.campus360.ui.bookings.MyBookingsScreen
 
 class MainActivity : AppCompatActivity() {
 
@@ -49,39 +52,38 @@ class MainActivity : AppCompatActivity() {
         val composeView = ComposeView(this).apply {
             setContent {
                 Campus360Theme {
+                    val authViewModel: AuthViewModel = viewModel()
+                    val currentUser by authViewModel.user.collectAsState()
+
                     // We use this state to switch CONTENT inside the home_container
                     var currentScreen by rememberSaveable { mutableStateOf("home") }
+                    var screenAfterLogin by rememberSaveable { mutableStateOf("home") }
                     var selectedLocationId by rememberSaveable { mutableIntStateOf(0) }
+
+                    // Auto-navigate if logged in
+                    LaunchedEffect(currentUser) {
+                        if (currentUser != null && currentScreen == "login") {
+                            currentScreen = "home"
+                        } else if (currentUser == null && currentScreen != "login") {
+                            // Optional: Force logout? But for now let's just respect the flow
+                        }
+                    }
 
                     // Dark Mode Helper
                     val isDark = AppCompatDelegate.getDefaultNightMode() == AppCompatDelegate.MODE_NIGHT_YES
 
-                    // EXPOSE A FUNCTION TO CHANGE SCREENS (For BottomNav to call)
-                    // We store this in a "SideEffect" or just rely on the variable being updated
-                    // by the "bottomNav" listener below.
-                    // Actually, we can just observe a variable that we update from outside.
-                    // But simpler: We let THIS block control the content based on 'currentScreen'.
-
-                    // We need a way for the BottomNav (outside) to update 'currentScreen' (inside).
-                    // The easiest way in Hybrid is to use a mutable state holder defined here,
-                    // but updated via a public function or shared ViewModel.
-                    // HOWEVER, for simplicity, we will keep the navigation logic INSIDE Compose
-                    // for the "screens", and let the Activity switch the "Containers".
-
-                    // Let's pass 'currentScreen' state to a global holder or handle it here.
-                    // A cleaner trick for Hybrid:
-                    // Use a ViewModel, OR simply define the navigation logic here.
-
-                    // We need to sync the Activity Tabs with this Compose State.
-                    // We will do that by exposing a callback or using a shared object.
-                    // For now, let's keep it simple:
-
-                    LaunchedEffect(Unit) {
-                        // This block runs once. We can set up a listener here if needed.
-                    }
-
                     // RENDER CONTENT
                     when (currentScreen) {
+
+                        "bookings" -> MyBookingsScreen(
+                            currentUserId = currentUser?.uid,
+                            onNavigateBack = { currentScreen = "settings" }
+                        )
+
+                        "login" -> LoginScreen(
+                            onLoginSuccess = { currentScreen = screenAfterLogin },
+                            viewModel = authViewModel
+                        )
                         "home" -> HomeScreen(
                             onNavigateToSearch = { currentScreen = "search" },
                             onLocationClick = { id ->
@@ -108,8 +110,25 @@ class MainActivity : AppCompatActivity() {
                                 val mode = if (enableDark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
                                 AppCompatDelegate.setDefaultNightMode(mode)
                             },
-                            onLanguageChanged = {}
+                            onLanguageChanged = {},
+
+                            // NEW: profile info + actions
+                            currentUserEmail = currentUser?.email,
+                            currentUserId = currentUser?.uid,
+                            onLoginClick = {
+                                screenAfterLogin = "settings" // <-- kept only once
+                                currentScreen = "login"
+                            },
+                            onLogoutClick = {
+                                authViewModel.signOut()
+                                currentScreen = "settings"
+                            },
+                            onViewAllBookings = {
+                                currentScreen = "bookings"
+                            }
+
                         )
+
                         "detail" -> LocationDetailScreen(
                             locationId = selectedLocationId,
                             onNavigateBack = { currentScreen = "home" },
@@ -117,7 +136,14 @@ class MainActivity : AppCompatActivity() {
                                 // Switch to Map Tab Programmatically
                                 switchToMapTab()
                                 mapFragment?.startNavigationTo(roomName)
+                            },
+                            currentUser = currentUser,
+//                            onRequireLogin = { currentScreen = "login" },
+                            onRequireLogin = {
+                                screenAfterLogin = currentScreen
+                                currentScreen = "login"
                             }
+
                         )
                     }
 
@@ -150,6 +176,15 @@ class MainActivity : AppCompatActivity() {
                         }
                         bottomNav.setOnItemSelectedListener(listener)
                         onDispose { bottomNav.setOnItemSelectedListener(null) }
+                    }
+
+                    // Hide BottomNav on Login Screen
+                    LaunchedEffect(currentScreen) {
+                        if (currentScreen == "login") {
+                            bottomNav.visibility = View.GONE
+                        } else {
+                            bottomNav.visibility = View.VISIBLE
+                        }
                     }
                 }
             }
