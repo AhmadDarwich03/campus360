@@ -13,6 +13,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.campus360.ui.AuthViewModel
 import com.example.campus360.ui.MapFragment
 import com.example.campus360.ui.auth.LoginScreen
+import com.example.campus360.ui.bookings.MyBookingsScreen
 import com.example.campus360.ui.favorites.FavoritesScreen
 import com.example.campus360.ui.home.HomeScreen
 import com.example.campus360.ui.home.LocationDetailScreen
@@ -20,7 +21,6 @@ import com.example.campus360.ui.search.SearchScreen
 import com.example.campus360.ui.settings.SettingsScreen
 import com.example.campus360.ui.theme.Campus360Theme
 import com.google.android.material.bottomnavigation.BottomNavigationView
-import com.example.campus360.ui.bookings.MyBookingsScreen
 
 class MainActivity : AppCompatActivity() {
 
@@ -48,7 +48,7 @@ class MainActivity : AppCompatActivity() {
             mapFragment = supportFragmentManager.findFragmentById(R.id.maps_wrapper) as? MapFragment
         }
 
-        // 3. COMPOSE CONTENT (Home, Favorites, Settings)
+        // 3. COMPOSE CONTENT
         val composeView = ComposeView(this).apply {
             setContent {
                 Campus360Theme {
@@ -60,12 +60,10 @@ class MainActivity : AppCompatActivity() {
                     var screenAfterLogin by rememberSaveable { mutableStateOf("home") }
                     var selectedLocationId by rememberSaveable { mutableIntStateOf(0) }
 
-                    // Auto-navigate if logged in
+                    // Auto-navigate if logged in (optional safety check)
                     LaunchedEffect(currentUser) {
                         if (currentUser != null && currentScreen == "login") {
-                            currentScreen = "home"
-                        } else if (currentUser == null && currentScreen != "login") {
-                            // Optional: Force logout? But for now let's just respect the flow
+                            currentScreen = screenAfterLogin
                         }
                     }
 
@@ -89,6 +87,11 @@ class MainActivity : AppCompatActivity() {
                             onLocationClick = { id ->
                                 selectedLocationId = id
                                 currentScreen = "detail"
+                            },
+                            // --- NEW: Handle "Use My Location" click ---
+                            onUseMyLocation = {
+                                switchToMapTab()
+                                mapFragment?.checkAndZoomToUser()
                             }
                         )
                         "search" -> SearchScreen(
@@ -112,11 +115,11 @@ class MainActivity : AppCompatActivity() {
                             },
                             onLanguageChanged = {},
 
-                            // NEW: profile info + actions
+                            // Profile info + actions
                             currentUserEmail = currentUser?.email,
                             currentUserId = currentUser?.uid,
                             onLoginClick = {
-                                screenAfterLogin = "settings" // <-- kept only once
+                                screenAfterLogin = "settings"
                                 currentScreen = "login"
                             },
                             onLogoutClick = {
@@ -126,7 +129,6 @@ class MainActivity : AppCompatActivity() {
                             onViewAllBookings = {
                                 currentScreen = "bookings"
                             }
-
                         )
 
                         "detail" -> LocationDetailScreen(
@@ -138,12 +140,10 @@ class MainActivity : AppCompatActivity() {
                                 mapFragment?.startNavigationTo(roomName)
                             },
                             currentUser = currentUser,
-//                            onRequireLogin = { currentScreen = "login" },
                             onRequireLogin = {
-                                screenAfterLogin = currentScreen
+                                screenAfterLogin = "detail" // Return to detail after login
                                 currentScreen = "login"
                             }
-
                         )
                     }
 

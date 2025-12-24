@@ -67,6 +67,7 @@ dependencies {
     implementation("androidx.fragment:fragment-ktx:1.8.1")
     implementation("androidx.compose.runtime:runtime-livedata:1.7.6")
     implementation("com.google.maps.android:android-maps-utils:3.8.2")
+    implementation("androidx.compose.material:material-icons-extended:1.7.6")
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

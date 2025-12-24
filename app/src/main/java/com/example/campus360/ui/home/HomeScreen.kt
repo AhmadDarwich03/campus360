@@ -25,7 +25,8 @@ import com.example.campus360.model.CampusLocation
 @Composable
 fun HomeScreen(
     onNavigateToSearch: () -> Unit,
-    onLocationClick: (Int) -> Unit
+    onLocationClick: (Int) -> Unit,
+    onUseMyLocation: () -> Unit // <--- NEW CALLBACK
 ) {
     // This state acts as a "pulse" to tell the screen to redraw when data changes
     var refreshTrigger by remember { mutableIntStateOf(0) }
@@ -48,7 +49,7 @@ fun HomeScreen(
 
         // 2. Use My Location Button
         Button(
-            onClick = { /* Future GPS Logic */ },
+            onClick = { onUseMyLocation() }, // <--- TRIGGER THE CALLBACK HERE
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp),
@@ -78,7 +79,7 @@ fun HomeScreen(
             items(locations, key = { it.id }) { location ->
                 LocationListItem(
                     location = location,
-                    // FIX: Pass the favorite status explicitly so the UI notices the change
+                    // Pass the favorite status explicitly so the UI notices the change
                     isFavorite = location.isFavorite,
                     onClick = { onLocationClick(location.id) },
                     onFavoriteToggle = {
@@ -125,7 +126,7 @@ fun SearchTrigger(onClick: () -> Unit) {
 @Composable
 fun LocationListItem(
     location: CampusLocation,
-    isFavorite: Boolean, // <--- New parameter to force updates
+    isFavorite: Boolean,
     onClick: () -> Unit,
     onFavoriteToggle: () -> Unit
 ) {
@@ -163,7 +164,6 @@ fun LocationListItem(
             // Right Side: Favorite Star
             IconButton(onClick = { onFavoriteToggle() }) {
                 Icon(
-                    // Use the 'isFavorite' parameter we passed in, NOT 'location.isFavorite' directly
                     imageVector = if (isFavorite) Icons.Default.Star else Icons.Outlined.Star,
                     contentDescription = "Favorite",
                     tint = if (isFavorite) Color(0xFFFFC107) else MaterialTheme.colorScheme.onSurfaceVariant
