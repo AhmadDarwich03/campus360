@@ -1,5 +1,7 @@
 package com.example.campus360.ui
 
+import androidx.appcompat.app.AlertDialog
+
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -41,6 +43,20 @@ class MapFragment : Fragment(), OnMapReadyCallback {
     private var startLocation: LatLng? = null
     private var endLocation: LatLng? = null
 
+    // Filter
+    private enum class FilterCategory { ROOMS, EXITS, TOILETS, CAFE, DINING, HALLWAY, STAFF }
+
+    private val selectedFilters = mutableSetOf(
+        FilterCategory.ROOMS,
+        FilterCategory.EXITS,
+        FilterCategory.TOILETS,
+        FilterCategory.CAFE,
+        FilterCategory.DINING,
+        FilterCategory.HALLWAY,
+        FilterCategory.STAFF
+    )
+
+
     // UI State
     private val startButtonText = mutableStateOf("Start: [ Tap to Select ]")
     private val endButtonText = mutableStateOf("End: [ Tap to Select ]")
@@ -69,6 +85,20 @@ class MapFragment : Fragment(), OnMapReadyCallback {
 
         val toggleButton = view.findViewById<android.widget.Button>(R.id.btn_toggle_map)
         val indoorMapContainer = view.findViewById<ComposeView>(R.id.indoor_map_container)
+        val filterButton = view.findViewById<View>(R.id.btn_filter)
+
+        filterButton?.setOnClickListener {
+            if (viewModel.isIndoorMode.value == true) {
+                showFilterDialog()
+            } else {
+                Toast.makeText(
+                    context,
+                    "Switch to Indoor Plans to filter.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+
 
         val mapFragment = childFragmentManager.findFragmentById(R.id.google_map_container) as? SupportMapFragment
             ?: SupportMapFragment.newInstance().also {
@@ -178,15 +208,19 @@ class MapFragment : Fragment(), OnMapReadyCallback {
     // --- Toggle visibility based on Zoom Level ---
     private fun updateMarkerVisibility() {
         val currentZoom = googleMap?.cameraPosition?.zoom ?: return
-        val showText = currentZoom >= TEXT_VISIBILITY_ZOOM_THRESHOLD
+        val showRoomText = currentZoom >= TEXT_VISIBILITY_ZOOM_THRESHOLD
 
         for (marker in indoorMarkers) {
+            val allowed = markerAllowedByFilter(marker.title)
+
             when (marker.tag) {
-                "ROOM" -> marker.isVisible = showText
-                "POI" -> marker.isVisible = true // Always keep dots visible
+                "ROOM" -> marker.isVisible = allowed && showRoomText
+                "POI" -> marker.isVisible = allowed
+                else -> marker.isVisible = allowed
             }
         }
     }
+
 
     private fun processSelection(name: String, position: LatLng) {
         if (isNavigatingState.value) {
@@ -359,6 +393,113 @@ class MapFragment : Fragment(), OnMapReadyCallback {
             }
         }
     }
+
+    private fun inferCategoryFromName(name: String?): FilterCategory? {
+        val n = (name ?: "").trim().lowercase()
+
+        return when {
+            n.startsWith("room") -> FilterCategory.ROOMS
+            n == "exit" -> FilterCategory.EXITS
+            "toilet" in n -> FilterCategory.TOILETS
+            "cafeteria" in n -> FilterCategory.CAFE
+            "dining" in n -> FilterCategory.DINING
+            "hallway" in n -> FilterCategory.HALLWAY
+            "staff" in n -> FilterCategory.STAFF
+            else -> null // unknown -> on laisse visible (structure)
+        }
+    }
+
+    private fun showFilterDialog() {
+        val items = arrayOf(
+            "Rooms",
+            "Exits",
+            "Toilets",
+            "Cafeteria",
+            "Dining area",
+            "Hallways",
+            "Staff area"
+        )
+
+        val categories = arrayOf(
+            FilterCategory.ROOMS,
+            FilterCategory.EXITS,
+            FilterCategory.TOILETS,
+            FilterCategory.CAFE,
+            FilterCategory.DINING,
+            FilterCategory.HALLWAY,
+            FilterCategory.STAFF
+        )
+
+        val checked = BooleanArray(categories.size) { i -> selectedFilters.contains(categories[i]) }
+
+        AlertDialog.Builder(requireContext())
+            .setTitle("Filter locations")
+            .setMultiChoiceItems(items, checked) { _, which, isChecked ->
+                if (isChecked) selectedFilters.add(categories[which]) else selectedFilters.remove(categories[which])
+            }
+            .setPositiveButton("Apply") { _, _ ->
+                applyFiltersToIndoorMap()
+            }
+            .setNeutralButton("Show all") { _, _ ->
+                selectedFilters.clear()
+                selectedFilters.addAll(categories)
+                applyFiltersToIndoorMap()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun applyFiltersToIndoorMap() {
+        // Si la layer n'est pas chargée, rien à filtrer
+        val layer = indoorLayer ?: return
+
+        // 1) Filtrer les features GeoJSON
+        for (feature in layer.features) {
+            val name = feature.getProperty("name") // peut être null sur les LineString de structure
+            val cat = inferCategoryFromName(name)
+
+            // Règle: si cat == null (structure/unknown), on laisse visible.
+            // Sinon, visible uniquement si la catégorie est cochée.
+            val shouldShow = (cat == null) || selectedFilters.contains(cat)
+
+            when (val geom = feature.geometry) {
+                is GeoJsonPolygon -> feature.polygonStyle.isVisible = shouldShow
+                is GeoJsonPoint -> feature.pointStyle.isVisible = shouldShow
+                else -> {
+                    // LineString etc.
+                    // Vous les avez déjà mis invisibles par défaut, donc on ne touche pas.
+                }
+            }
+        }
+
+        // 2) Filtrer les markers (labels et points)
+        // On s'appuie sur leur title pour déterminer la catégorie
+        for (marker in indoorMarkers) {
+            val title = marker.title
+            val cat = inferCategoryFromName(title)
+
+            // Les markers sans catégorie claire -> visibles
+            val shouldShow = (cat == null) || selectedFilters.contains(cat)
+
+            // Garder votre logique zoom pour les rooms :
+            if (marker.tag == "ROOM") {
+                // On applique d'abord le filtre, puis updateMarkerVisibility gérera le zoom
+                marker.isVisible = shouldShow
+            } else {
+                marker.isVisible = shouldShow
+            }
+        }
+
+        // Re-applique la règle de zoom si on est indoor
+        updateMarkerVisibility()
+    }
+
+    private fun markerAllowedByFilter(title: String?): Boolean {
+        val cat = inferCategoryFromName(title)
+        return cat == null || selectedFilters.contains(cat)
+    }
+
+
 
     private fun createSmallDot(color: Int): BitmapDescriptor {
         val size = 30

@@ -9,10 +9,10 @@
             <InsightsFilterSettings>
               <option name="connection">
                 <ConnectionSetting>
-                  <option name="appId" value="PLACEHOLDER" />
-                  <option name="mobileSdkAppId" value="" />
-                  <option name="projectId" value="" />
-                  <option name="projectNumber" value="" />
+                  <option name="appId" value="com.example.campus360" />
+                  <option name="mobileSdkAppId" value="1:357712604626:android:e14946497a6b9467fb2c0b" />
+                  <option name="projectId" value="campus360-bth" />
+                  <option name="projectNumber" value="357712604626" />
                 </ConnectionSetting>
               </option>
               <option name="signal" value="SIGNAL_UNSPECIFIED" />
