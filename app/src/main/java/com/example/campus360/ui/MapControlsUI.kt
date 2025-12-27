@@ -1,7 +1,9 @@
 package com.example.campus360.ui
 
+import android.widget.Toast
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,7 +17,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -23,25 +28,27 @@ import androidx.compose.ui.unit.sp
 import com.example.campus360.data.MockData
 import com.example.campus360.model.CampusLocation
 
+// --- THEME COLORS ---
+private val BthTeal = Color(0xFF00796B)
+private val BthDarkTeal = Color(0xFF004D40)
+private val LightBg = Color(0xFFF5F7FA)
+private val TextDark = Color(0xFF1F2937)
+
 @Composable
 fun NavigationControls(
     startText: String,
     endText: String,
-    // --- NEW: Receive the instruction text here ---
     currentInstruction: String,
     isNavigating: Boolean,
     isMinimized: Boolean,
+    isUserOnCampus: Boolean, // <--- NEW: Knows if user is near school
     onStartSelected: (CampusLocation) -> Unit,
     onEndSelected: (CampusLocation) -> Unit,
+    onUseMyLocation: () -> Unit, // <--- NEW: Callback for the button
     onClearClick: () -> Unit,
     onToggleMinimize: () -> Unit
 ) {
-    // State to track if we are searching and for which field (Start or End)
     var activeSearchField by remember { mutableStateOf<String?>(null) }
-
-    val CampusTeal = Color(0xFF00796B)
-    val SurfaceColor = Color(0xFFFFFFFF)
-    val InputBackground = Color(0xFFF3F4F6)
 
     Box(
         modifier = Modifier
@@ -50,84 +57,73 @@ fun NavigationControls(
         contentAlignment = Alignment.TopCenter
     ) {
 
-        // --- 1. MAIN CARD (SETUP MODE) ---
+        // --- 1. SETUP CARD ---
         AnimatedVisibility(
             visible = !isMinimized && !isNavigating && activeSearchField == null,
             enter = slideInVertically { -it } + fadeIn(),
             exit = slideOutVertically { -it } + fadeOut()
         ) {
             Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = SurfaceColor),
-                elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    // Header
+                Column(modifier = Modifier.padding(20.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Find your way",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF1F2937)
-                        )
+                        Column {
+                            Text("Plan your route", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = BthTeal)
+                            Text("Navigate Campus BTH", fontSize = 12.sp, color = Color.Gray)
+                        }
                         IconButton(
                             onClick = onToggleMinimize,
-                            modifier = Modifier.size(32.dp).background(InputBackground, CircleShape)
+                            modifier = Modifier.size(36.dp).background(LightBg, CircleShape)
                         ) {
-                            Icon(Icons.Rounded.Close, "Close", tint = Color.Gray, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Rounded.KeyboardArrowUp, "Minimize", tint = BthTeal)
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
 
-                    // INPUTS CONTAINER
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(InputBackground, RoundedCornerShape(12.dp))
-                            .padding(8.dp)
+                    Box(
+                        modifier = Modifier.fillMaxWidth().background(LightBg, RoundedCornerShape(16.dp)).padding(12.dp)
                     ) {
-                        // START POINT INPUT
-                        LocationInputRow(
-                            label = if (startText.contains("[")) "Start Point" else startText.removePrefix("Start: "),
-                            isPlaceholder = startText.contains("["),
-                            icon = {
-                                Box(
-                                    modifier = Modifier
-                                        .size(12.dp)
-                                        .background(CampusTeal, CircleShape)
-                                        .padding(2.dp)
-                                        .background(Color.White, CircleShape)
-                                )
-                            },
-                            onClick = { activeSearchField = "START" }
-                        )
+                        Column {
+                            LocationInputRow(
+                                label = if (startText.contains("[")) "Choose Start Point" else startText.removePrefix("Start: "),
+                                isPlaceholder = startText.contains("["),
+                                icon = { Box(modifier = Modifier.size(16.dp).border(4.dp, BthTeal, CircleShape)) },
+                                onClick = { activeSearchField = "START" }
+                            )
 
-                        // DIVIDER
-                        Row(modifier = Modifier.height(24.dp).padding(start = 22.dp)) {
-                            Box(modifier = Modifier.width(2.dp).fillMaxHeight().background(Color.LightGray))
+                            Row(modifier = Modifier.height(20.dp).padding(start = 27.dp)) {
+                                Box(modifier = Modifier.width(2.dp).fillMaxHeight().background(Brush.verticalGradient(listOf(BthTeal, Color(0xFFE57373)))))
+                            }
+
+                            LocationInputRow(
+                                label = if (endText.contains("[")) "Choose Destination" else endText.removePrefix("End: "),
+                                isPlaceholder = endText.contains("["),
+                                icon = { Icon(Icons.Rounded.LocationOn, null, tint = Color(0xFFD32F2F), modifier = Modifier.size(24.dp)) },
+                                onClick = { activeSearchField = "END" }
+                            )
                         }
-
-                        // END POINT INPUT
-                        LocationInputRow(
-                            label = if (endText.contains("[")) "Destination" else endText.removePrefix("End: "),
-                            isPlaceholder = endText.contains("["),
-                            icon = {
-                                Icon(Icons.Rounded.LocationOn, null, tint = Color(0xFFD32F2F), modifier = Modifier.size(20.dp))
-                            },
-                            onClick = { activeSearchField = "END" }
-                        )
                     }
 
                     if (!startText.contains("[") || !endText.contains("[")) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        TextButton(onClick = onClearClick, modifier = Modifier.fillMaxWidth()) {
-                            Text("Clear Selection", color = Color.Gray)
+                        Spacer(modifier = Modifier.height(16.dp))
+                        OutlinedButton(
+                            onClick = onClearClick,
+                            modifier = Modifier.fillMaxWidth(),
+                            border = null,
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.Gray)
+                        ) {
+                            Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Reset Route")
                         }
                     }
                 }
@@ -137,12 +133,18 @@ fun NavigationControls(
         // --- 2. SEARCH OVERLAY ---
         AnimatedVisibility(
             visible = activeSearchField != null,
-            enter = slideInHorizontally { it } + fadeIn(),
-            exit = slideOutHorizontally { it } + fadeOut()
+            enter = slideInVertically { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut()
         ) {
             SearchOverlay(
-                title = if (activeSearchField == "START") "Choose Start Point" else "Choose Destination",
+                title = if (activeSearchField == "START") "Where are you starting?" else "Where are you going?",
+                isStartField = activeSearchField == "START",
+                isUserOnCampus = isUserOnCampus,
                 onClose = { activeSearchField = null },
+                onUseMyLocation = {
+                    onUseMyLocation()
+                    activeSearchField = null
+                },
                 onLocationSelected = { location ->
                     if (activeSearchField == "START") onStartSelected(location)
                     else onEndSelected(location)
@@ -151,152 +153,201 @@ fun NavigationControls(
             )
         }
 
-        // --- 3. ACTIVE NAVIGATION CARD (UPDATED WITH INSTRUCTIONS) ---
+        // --- 3. ACTIVE NAVIGATION ---
         AnimatedVisibility(
             visible = isNavigating,
             enter = slideInVertically { -it } + fadeIn(),
             exit = slideOutVertically { -it } + fadeOut()
         ) {
             Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = CampusTeal),
-                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = BthTeal),
+                elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).shadow(10.dp, RoundedCornerShape(20.dp))
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    // Top Row: Big Arrow & Instruction
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // Direction Icon
-                        Icon(
-                            imageVector = Icons.Rounded.ArrowForward, // Placeholder for turn icon
-                            contentDescription = "Direction",
-                            tint = Color.White,
-                            modifier = Modifier.size(36.dp)
-                        )
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(modifier = Modifier.size(48.dp).background(Color(0x33FFFFFF), CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.ArrowForward, null, tint = Color.White, modifier = Modifier.size(28.dp))
+                        }
                         Spacer(modifier = Modifier.width(16.dp))
-
-                        // Text Column
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = currentInstruction, // Displays "Turn Left", "Go Straight", etc.
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 20.sp
-                            )
-                            Text(
-                                text = "Then: ${endText.removePrefix("End: ")}",
-                                color = Color(0xB3FFFFFF),
-                                fontSize = 14.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Text(currentInstruction, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 28.sp)
+                            Text("To: ${endText.removePrefix("End: ")}", color = Color(0xCCFFFFFF), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Stop Button
-                    Button(
-                        onClick = onClearClick,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFFD32F2F)),
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("Stop Navigation", fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(20.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button(onClick = onClearClick, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFFD32F2F)), shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f).height(45.dp)) {
+                            Text("Exit", fontWeight = FontWeight.Bold)
+                        }
+                        FilledTonalButton(onClick = onToggleMinimize, colors = ButtonDefaults.filledTonalButtonColors(containerColor = BthDarkTeal, contentColor = Color.White), shape = RoundedCornerShape(12.dp), modifier = Modifier.height(45.dp)) {
+                            Icon(Icons.Rounded.KeyboardArrowUp, null)
+                        }
                     }
                 }
             }
         }
 
-        // --- 4. MINIMIZED BUTTON ---
+        // --- 4. MINIMIZED FAB ---
         AnimatedVisibility(
             visible = isMinimized && !isNavigating && activeSearchField == null,
-            modifier = Modifier.align(Alignment.TopEnd)
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp)
         ) {
-            FloatingActionButton(
+            ExtendedFloatingActionButton(
                 onClick = onToggleMinimize,
-                containerColor = CampusTeal,
-                contentColor = Color.White
+                containerColor = BthTeal,
+                contentColor = Color.White,
+                elevation = FloatingActionButtonDefaults.elevation(8.dp)
             ) {
-                Icon(Icons.Rounded.Menu, "Menu")
+                Icon(Icons.Rounded.Search, "Search")
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Search Route")
             }
         }
     }
 }
 
-// --- SEARCH SCREEN COMPONENT ---
+// --- SEARCH OVERLAY WITH "MY LOCATION" ---
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchOverlay(
     title: String,
+    isStartField: Boolean,
+    isUserOnCampus: Boolean,
     onClose: () -> Unit,
+    onUseMyLocation: () -> Unit,
     onLocationSelected: (CampusLocation) -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
     val allLocations = MockData.locationList
+    val context = LocalContext.current
 
     val filteredList = if (searchQuery.isEmpty()) allLocations else {
         allLocations.filter {
-            it.name.contains(searchQuery, ignoreCase = true) ||
-                    it.type.contains(searchQuery, ignoreCase = true)
+            it.name.contains(searchQuery, ignoreCase = true) || it.type.contains(searchQuery, ignoreCase = true)
         }
     }
 
     Card(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
-        modifier = Modifier.fillMaxWidth().fillMaxHeight(0.8f)
+        elevation = CardDefaults.cardElevation(defaultElevation = 16.dp),
+        modifier = Modifier.fillMaxWidth().fillMaxHeight(0.85f).padding(top = 16.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) {
-                    Icon(Icons.Rounded.ArrowBack, "Back")
+        Column {
+            Column(modifier = Modifier.fillMaxWidth().background(BthTeal).padding(20.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onClose, modifier = Modifier.size(32.dp).background(Color(0x33FFFFFF), CircleShape)) {
+                        Icon(Icons.Rounded.ArrowBack, "Back", tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
-                Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Spacer(modifier = Modifier.height(16.dp))
+                TextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Search room...", color = Color.Gray) },
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.White,
+                        unfocusedContainerColor = Color.White,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        cursorColor = BthTeal,
+                        focusedTextColor = Color.Black
+                    ),
+                    leadingIcon = { Icon(Icons.Rounded.Search, null, tint = BthTeal) },
+                    singleLine = true
+                )
             }
 
-            TextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = { Text("Search room, coffee, etc...") },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp)
-                    .clip(RoundedCornerShape(12.dp)),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color(0xFFF3F4F6),
-                    unfocusedContainerColor = Color(0xFFF3F4F6),
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent
-                ),
-                leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Color.Gray) },
-                singleLine = true
-            )
+            LazyColumn(modifier = Modifier.fillMaxSize().background(Color.White)) {
 
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
-                items(filteredList) { location ->
-                    ListItem(
-                        modifier = Modifier.clickable { onLocationSelected(location) },
-                        headlineContent = { Text(location.name, fontWeight = FontWeight.SemiBold) },
-                        supportingContent = { Text(location.description, color = Color.Gray) },
-                        leadingContent = {
-                            val icon = when(location.type) {
-                                "Food" -> Icons.Rounded.ShoppingCart
-                                "Exit" -> Icons.Rounded.ExitToApp
-                                "Amenity" -> Icons.Rounded.Info
-                                else -> Icons.Rounded.Place
+                // --- NEW: "USE CURRENT LOCATION" ROW (Only for Start) ---
+                if (isStartField && searchQuery.isEmpty()) {
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    if (isUserOnCampus) {
+                                        onUseMyLocation()
+                                    } else {
+                                        Toast.makeText(context, "Go to school to use this feature", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier.size(40.dp).background(if(isUserOnCampus) BthTeal.copy(alpha=0.1f) else Color.LightGray.copy(alpha=0.3f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Rounded.MyLocation,
+                                    null,
+                                    tint = if(isUserOnCampus) BthTeal else Color.Gray,
+                                    modifier = Modifier.size(20.dp)
+                                )
                             }
-                            Icon(icon, null, tint = Color(0xFF00796B))
+                            Spacer(modifier = Modifier.width(16.dp))
+                            Column {
+                                Text(
+                                    "Current Location",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp,
+                                    color = if(isUserOnCampus) BthTeal else Color.Gray
+                                )
+                                Text(
+                                    if(isUserOnCampus) "Using GPS" else "Not available (Off Campus)",
+                                    color = Color.Gray,
+                                    fontSize = 13.sp
+                                )
+                            }
                         }
-                    )
-                    Divider(color = Color(0xFFEEEEEE))
+                        Divider(color = LightBg, thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))
+                    }
+                }
+
+                items(filteredList) { location ->
+                    LocationListItem(location = location, onClick = { onLocationSelected(location) })
+                    Divider(color = LightBg, thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))
                 }
             }
         }
+    }
+}
+
+@Composable
+fun LocationListItem(location: CampusLocation, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable { onClick() }.padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(modifier = Modifier.size(40.dp).background(LightBg, CircleShape), contentAlignment = Alignment.Center) {
+            val icon = when(location.type) {
+                "Food" -> Icons.Rounded.Star
+                "Exit" -> Icons.Rounded.ArrowBack
+                "Amenity" -> Icons.Rounded.Info
+                "Restroom" -> Icons.Rounded.Info
+                else -> Icons.Rounded.Place
+            }
+            val tint = when(location.type) {
+                "Exit" -> Color(0xFFD32F2F)
+                "Food", "Amenity" -> Color(0xFFF57C00)
+                else -> BthTeal
+            }
+            Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
+        }
+        Spacer(modifier = Modifier.width(16.dp))
+        Column {
+            Text(location.name, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = TextDark)
+            Text(location.description, color = Color.Gray, fontSize = 13.sp)
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        Icon(Icons.Rounded.ChevronRight, null, tint = Color.LightGray)
     }
 }
 
@@ -304,20 +355,11 @@ fun SearchOverlay(
 fun LocationInputRow(label: String, isPlaceholder: Boolean, icon: @Composable () -> Unit, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 12.dp)
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White).clickable { onClick() }.padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
-        Box(modifier = Modifier.width(24.dp), contentAlignment = Alignment.Center) { icon() }
+        Box(modifier = Modifier.width(32.dp), contentAlignment = Alignment.Center) { icon() }
         Spacer(modifier = Modifier.width(12.dp))
-        Text(
-            text = label,
-            color = if (isPlaceholder) Color(0xFF9CA3AF) else Color(0xFF1F2937),
-            fontWeight = if (isPlaceholder) FontWeight.Normal else FontWeight.SemiBold,
-            modifier = Modifier.weight(1f)
-        )
-        if (isPlaceholder) Icon(Icons.Rounded.Search, null, tint = Color(0xFF9CA3AF))
+        Text(text = label, color = if (isPlaceholder) Color.Gray else TextDark, fontWeight = if (isPlaceholder) FontWeight.Normal else FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        if (isPlaceholder) Icon(Icons.Rounded.Search, null, tint = BthTeal.copy(alpha = 0.5f))
     }
 }
