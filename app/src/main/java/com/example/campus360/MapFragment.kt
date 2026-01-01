@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.lifecycleScope
 import com.example.campus360.R
 import com.example.campus360.util.RouteUtils
 import com.google.android.gms.location.LocationServices
@@ -28,12 +29,15 @@ import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.OnMapReadyCallback
 import com.google.android.gms.maps.SupportMapFragment
 import com.google.android.gms.maps.model.*
+import com.google.firebase.firestore.FirebaseFirestore
 import com.google.maps.android.data.geojson.GeoJsonFeature
 import com.google.maps.android.data.geojson.GeoJsonLayer
 import com.google.maps.android.data.geojson.GeoJsonPoint
 import com.google.maps.android.data.geojson.GeoJsonPolygon
 import com.google.maps.android.data.geojson.GeoJsonPolygonStyle
 import com.google.maps.android.ui.IconGenerator
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
 class MapFragment : Fragment(), OnMapReadyCallback {
 
@@ -41,24 +45,25 @@ class MapFragment : Fragment(), OnMapReadyCallback {
     private var googleMap: GoogleMap? = null
     private val navigationGraph = NavigationGraph()
 
-    // --- VIEW REFERENCES ---
+    // VIEW REFERENCES
     private var toggleButton: com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton? = null
     private var indoorMapContainer: ComposeView? = null
 
-    // --- STATE VARIABLES ---
+    // STATE VARIABLES
     private val isUserOnCampusState = mutableStateOf(false)
 
-    // --- DRAWING REFERENCES ---
+    // DRAWING REFERENCES
     private var currentPathBorder: Polyline? = null
     private var currentPathFill: Polyline? = null
     private var endMarker: Marker? = null
+    private var startMarker: Marker? = null // ✅ so manual-start marker doesn't duplicate
     private var selectedFeature: GeoJsonFeature? = null
 
-    // --- GEOFENCING CONFIG ---
+    // GEOFENCING CONFIG
     private val CAMPUS_CENTER = LatLng(56.1819, 15.5905)
     private val MAX_DISTANCE_METERS = 1000.0
 
-    // --- STATE LISTENER ---
+    // STATE LISTENER
     private var onModeChange: ((Boolean) -> Unit)? = null
 
     fun setModeChangeListener(listener: (Boolean) -> Unit) {
@@ -85,7 +90,7 @@ class MapFragment : Fragment(), OnMapReadyCallback {
     private val indoorMarkers = mutableListOf<Marker>()
     private val TEXT_VISIBILITY_ZOOM_THRESHOLD = 18.0f
 
-    // --- PERMISSIONS ---
+    // PERMISSIONS
     private val requestPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
             if (permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
@@ -121,7 +126,6 @@ class MapFragment : Fragment(), OnMapReadyCallback {
 
             viewModel.isIndoorMode.observe(viewLifecycleOwner) { isIndoor ->
                 onModeChange?.invoke(isIndoor)
-                // We delegate to updateMapState to ensure logic runs correctly even if map loads later
                 updateMapState(isIndoor)
             }
         }
@@ -131,7 +135,6 @@ class MapFragment : Fragment(), OnMapReadyCallback {
         googleMap = map
         map.uiSettings.isMapToolbarEnabled = false
 
-        // Initial fallback move
         map.moveCamera(CameraUpdateFactory.newLatLngZoom(CAMPUS_CENTER, 16f))
 
         if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
@@ -152,32 +155,22 @@ class MapFragment : Fragment(), OnMapReadyCallback {
             } else false
         }
 
-        // Apply current state now that map is ready
         updateMapState(viewModel.isIndoorMode.value == true)
     }
 
-    /**
-     * Centralizes map mode switching logic to fix zoom/timing issues.
-     */
     private fun updateMapState(isIndoor: Boolean) {
         if (googleMap == null) return
 
         if (isIndoor) {
-            // --- INDOOR MODE ---
             toggleButton?.text = "Show Outdoor Map"
             toggleButton?.setIconResource(R.drawable.ic_map)
             indoorMapContainer?.visibility = View.VISIBLE
 
-            // 1. Hide Outdoor World
             googleMap?.mapType = GoogleMap.MAP_TYPE_NONE
 
-            // 2. Load Layer
             showIndoorLayer()
-
-            // 3. ZOOM TO BUILDING (Fixes off-center issue)
             zoomToBuildingBounds()
 
-            // 4. Update UI
             indoorMapContainer?.setContent {
                 NavigationControls(
                     startText = startButtonText.value,
@@ -186,13 +179,11 @@ class MapFragment : Fragment(), OnMapReadyCallback {
                     isNavigating = isNavigatingState.value,
                     isMinimized = isMenuMinimized.value,
 
-                    // PASS STATE TO UI
                     isUserOnCampus = isUserOnCampusState.value,
 
                     onStartSelected = { setManualStart(LatLng(it.latitude, it.longitude), it.name) },
                     onEndSelected = { setDestination(LatLng(it.latitude, it.longitude), it.name) },
 
-                    // HANDLE "USE MY LOCATION" CLICK
                     onUseMyLocation = { checkAndZoomToUser() },
 
                     onClearClick = { clearNavigation() },
@@ -200,7 +191,6 @@ class MapFragment : Fragment(), OnMapReadyCallback {
                 )
             }
         } else {
-            // --- OUTDOOR MODE ---
             toggleButton?.text = "Show Indoor Map"
             indoorMapContainer?.visibility = View.GONE
 
@@ -211,10 +201,6 @@ class MapFragment : Fragment(), OnMapReadyCallback {
         }
     }
 
-    /**
-     * Calculates the center of your building from the GeoJSON file
-     * and centers the camera perfectly on it.
-     */
     private fun zoomToBuildingBounds() {
         if (indoorLayer == null) return
 
@@ -233,11 +219,10 @@ class MapFragment : Fragment(), OnMapReadyCallback {
 
         if (hasPoints) {
             val bounds = builder.build()
-            val padding = 100 // Padding in pixels
+            val padding = 100
             try {
                 googleMap?.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, padding))
             } catch (e: Exception) {
-                // Fallback if layout not ready
                 googleMap?.animateCamera(CameraUpdateFactory.newLatLngZoom(bounds.center, 19f))
             }
         }
@@ -268,7 +253,6 @@ class MapFragment : Fragment(), OnMapReadyCallback {
                         results
                     )
 
-                    // CHECK DISTANCE
                     if (results[0] > MAX_DISTANCE_METERS) {
                         isUserOnCampusState.value = false
                         Toast.makeText(context, "You are too far from campus to use GPS start.", Toast.LENGTH_SHORT).show()
@@ -291,11 +275,39 @@ class MapFragment : Fragment(), OnMapReadyCallback {
     }
 
     fun startNavigationTo(roomName: String) {
-        val target = com.example.campus360.data.MockData.locationList.find { it.name == roomName }
-        if (target != null) {
-            setDestination(LatLng(target.latitude, target.longitude), target.name)
-            if (viewModel.isIndoorMode.value != true) viewModel.toggleMapMode()
-            checkAndZoomToUser()
+        val ctx = context ?: return
+        val db = FirebaseFirestore.getInstance()
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val snap = db.collection("rooms")
+                    .whereEqualTo("name", roomName)
+                    .limit(1)
+                    .get()
+                    .await()
+
+                val doc = snap.documents.firstOrNull()
+                if (doc == null) {
+                    Toast.makeText(ctx, "Destination not found in database.", Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
+
+                val lat = doc.getDouble("latitude") ?: 0.0
+                val lng = doc.getDouble("longitude") ?: 0.0
+
+                if (lat == 0.0 && lng == 0.0) {
+                    Toast.makeText(ctx, "This destination has no coordinates yet.", Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
+
+                setDestination(LatLng(lat, lng), roomName)
+
+                if (viewModel.isIndoorMode.value != true) viewModel.toggleMapMode()
+                checkAndZoomToUser()
+
+            } catch (e: Exception) {
+                Toast.makeText(ctx, "Failed to start navigation: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -331,17 +343,12 @@ class MapFragment : Fragment(), OnMapReadyCallback {
         }
     }
 
-    // --- UPDATED: HANDLES "VIRTUAL" USER LOCATION ---
     private fun drawPath(points: List<LatLng>) {
         currentPathBorder?.remove()
         currentPathFill?.remove()
         endMarker?.remove()
+        startMarker?.remove()
 
-        // Remove any old "virtual" start marker if it exists (you might need to add a variable for this)
-        // For this snippet to work perfectly, define 'private var startMarker: Marker? = null' at the top class level
-        // and add 'startMarker?.remove()' here.
-
-        // 1. Draw the White Border (Background)
         val borderOptions = PolylineOptions()
             .addAll(points)
             .color(AndroidColor.WHITE)
@@ -352,10 +359,9 @@ class MapFragment : Fragment(), OnMapReadyCallback {
             .jointType(JointType.ROUND)
             .zIndex(100f)
 
-        // 2. Draw the Blue Fill (Foreground)
         val fillOptions = PolylineOptions()
             .addAll(points)
-            .color(0xFF2196F3.toInt()) // Google Blue
+            .color(0xFF2196F3.toInt())
             .width(14f)
             .geodesic(true)
             .startCap(RoundCap())
@@ -366,25 +372,18 @@ class MapFragment : Fragment(), OnMapReadyCallback {
         currentPathBorder = googleMap?.addPolyline(borderOptions)
         currentPathFill = googleMap?.addPolyline(fillOptions)
 
-        // 3. START POINT LOGIC
-        // If we are NOT using GPS (Manual Selection), draw a "Fake" Blue Dot
-        // so it looks exactly like the user's current location.
         if (!isUsingGpsStart) {
             val startPoint = points.first()
-
-            // We reuse the 'endMarker' variable or create a new 'startMarker' variable
-            // For now, let's just add it directly.
-            googleMap?.addMarker(
+            startMarker = googleMap?.addMarker(
                 MarkerOptions()
                     .position(startPoint)
                     .title("You are here")
-                    .icon(createUserDot()) // <--- NEW STYLE
-                    .anchor(0.5f, 0.5f) // Center the dot
-                    .zIndex(103f) // On top of everything
+                    .icon(createUserDot())
+                    .anchor(0.5f, 0.5f)
+                    .zIndex(103f)
             )
         }
 
-        // 4. DESTINATION MARKER (Red Dot)
         val endPoint = points.last()
         endMarker = googleMap?.addMarker(
             MarkerOptions()
@@ -395,24 +394,20 @@ class MapFragment : Fragment(), OnMapReadyCallback {
         )
     }
 
-    // --- NEW: CREATES A "FAKE" GPS DOT ---
     private fun createUserDot(): BitmapDescriptor {
-        val size = 42 // Size of the blue dot
+        val size = 42
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val paint = Paint()
         paint.isAntiAlias = true
 
-        // 1. Soft Shadow Glow
-        paint.color = 0x400099FF // Transparent Blue Glow
+        paint.color = 0x400099FF
         canvas.drawCircle(size / 2f, size / 2f, (size / 2f), paint)
 
-        // 2. White Border
         paint.color = AndroidColor.WHITE
         canvas.drawCircle(size / 2f, size / 2f, (size / 2f) - 6, paint)
 
-        // 3. Solid Blue Center (The "GPS" Color)
-        paint.color = 0xFF4285F4.toInt() // Material Blue
+        paint.color = 0xFF4285F4.toInt()
         canvas.drawCircle(size / 2f, size / 2f, (size / 2f) - 10, paint)
 
         return BitmapDescriptorFactory.fromBitmap(bitmap)
@@ -429,6 +424,7 @@ class MapFragment : Fragment(), OnMapReadyCallback {
         currentPathBorder?.remove()
         currentPathFill?.remove()
         endMarker?.remove()
+        startMarker?.remove()
         resetFeatureStyle()
 
         isNavigatingState.value = false
@@ -449,7 +445,6 @@ class MapFragment : Fragment(), OnMapReadyCallback {
                 indoorLayer?.defaultLineStringStyle?.isVisible = false
             }
 
-            // --- MAP STYLE: Clean Blueprint ---
             indoorLayer?.defaultPolygonStyle?.apply {
                 strokeColor = 0xFF666666.toInt()
                 strokeWidth = 4f
@@ -460,7 +455,6 @@ class MapFragment : Fragment(), OnMapReadyCallback {
             indoorLayer?.addLayerToMap()
 
             indoorLayer?.setOnFeatureClickListener { feature ->
-                // RESET STYLE SAFELY (FIX FOR CRASH)
                 resetFeatureStyle()
 
                 if (feature is GeoJsonFeature) {
@@ -485,7 +479,6 @@ class MapFragment : Fragment(), OnMapReadyCallback {
         } catch (e: Exception) { e.printStackTrace() }
     }
 
-    // --- CRITICAL CRASH FIX: Re-apply default style instead of null ---
     private fun resetFeatureStyle() {
         if (selectedFeature != null) {
             val defaultStyle = GeoJsonPolygonStyle()
@@ -581,6 +574,7 @@ class MapFragment : Fragment(), OnMapReadyCallback {
         currentPathBorder?.remove()
         currentPathFill?.remove()
         endMarker?.remove()
+        startMarker?.remove()
         resetFeatureStyle()
         clearNavigation()
     }
