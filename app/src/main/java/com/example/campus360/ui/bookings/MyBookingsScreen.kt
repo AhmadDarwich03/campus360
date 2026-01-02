@@ -17,9 +17,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.campus360.data.BookingItem
-import com.example.campus360.data.BookingRepository
-import com.example.campus360.data.RoomsRepository
+import data.BookingItem
+import data.BookingRepository
+import data.RoomsRepository
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date

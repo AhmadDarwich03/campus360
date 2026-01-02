@@ -14,8 +14,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.campus360.BuildConfig
-import com.example.campus360.data.RoomRepository
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,12 +21,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.ui.text.style.TextOverflow
-import com.example.campus360.data.BookingRepository
-import com.example.campus360.data.BookingItem
-import com.example.campus360.data.RoomsRepository
+import data.BookingRepository
+import data.BookingItem
+import data.RoomsRepository
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -73,10 +73,10 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
                 .padding(paddingValues)
+                .verticalScroll(rememberScrollState())
                 .padding(24.dp)
         ) {
 
-            // --- PROFILE SECTION ---
             Text(
                 text = "Profile",
                 fontSize = 18.sp,
@@ -136,7 +136,7 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // --- MY BOOKINGS SECTION ---
+            // MY BOOKINGS SECTION
             if (currentUserId != null) {
                 val bookingRepo = remember { BookingRepository() }
                 val roomsRepo = remember { RoomsRepository() }
@@ -145,7 +145,7 @@ fun SettingsScreen(
 
                 var loadingBookings by remember { mutableStateOf(false) }
                 var deletingId by remember { mutableStateOf<String?>(null) }
-                var bookings by remember { mutableStateOf(emptyList<com.example.campus360.data.BookingItem>()) }
+                var bookings by remember { mutableStateOf(emptyList<BookingItem>()) }
                 var roomsMap by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
 
                 fun formatTs(ts: com.google.firebase.Timestamp): String {
@@ -157,13 +157,11 @@ fun SettingsScreen(
                     scope.launch {
                         loadingBookings = true
                         try {
-                            // Load rooms map once (roomId -> room name)
                             if (roomsMap.isEmpty()) {
                                 roomsMap = roomsRepo.getRoomsMap()
                             }
 
                             val list = bookingRepo.getUserBookings(currentUserId)
-                            // Optional: keep only future/ongoing
                             val now = com.google.firebase.Timestamp.now()
                             bookings = list.filter { it.endTime > now }
                         } catch (e: Exception) {
@@ -264,7 +262,6 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(24.dp))
             }
 
-            // --- SECTION 1: APPEARANCE ---
             Text(
                 text = "Appearance",
                 fontSize = 18.sp,
@@ -311,7 +308,6 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            // --- SECTION 2: LANGUAGE ---
             Text(
                 text = "Language",
                 fontSize = 18.sp,
@@ -351,59 +347,6 @@ fun SettingsScreen(
                                 modifier = Modifier.padding(start = 16.dp),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                        }
-                    }
-                }
-            }
-
-            // --- SECTION 3: DEV TOOLS (DEBUG ONLY) ---
-            if (BuildConfig.DEBUG) {
-                Spacer(modifier = Modifier.height(32.dp))
-
-                Text(
-                    text = "Developer Tools",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Card(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(
-                            text = "Seed Firestore with rooms from MockData",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        Button(
-                            onClick = {
-                                scope.launch {
-                                    isSeeding = true
-                                    try {
-                                        RoomRepository().seedRoomsFromMockData()
-                                        Toast.makeText(context, "✅ Rooms seeded to Firestore!", Toast.LENGTH_SHORT).show()
-                                    } catch (e: Exception) {
-                                        Toast.makeText(
-                                            context,
-                                            "❌ Seed failed: ${e.message ?: "Unknown error"}",
-                                            Toast.LENGTH_LONG
-                                        ).show()
-                                    } finally {
-                                        isSeeding = false
-                                    }
-                                }
-                            },
-                            enabled = !isSeeding,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(if (isSeeding) "Seeding..." else "Seed Rooms to Firestore")
                         }
                     }
                 }

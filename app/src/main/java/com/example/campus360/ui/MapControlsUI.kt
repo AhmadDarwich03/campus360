@@ -25,10 +25,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.campus360.data.MockData
 import com.example.campus360.model.CampusLocation
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
-// --- THEME COLORS ---
+// THEME COLORS
 private val BthTeal = Color(0xFF00796B)
 private val BthDarkTeal = Color(0xFF004D40)
 private val LightBg = Color(0xFFF5F7FA)
@@ -41,10 +43,10 @@ fun NavigationControls(
     currentInstruction: String,
     isNavigating: Boolean,
     isMinimized: Boolean,
-    isUserOnCampus: Boolean, // <--- NEW: Knows if user is near school
+    isUserOnCampus: Boolean,
     onStartSelected: (CampusLocation) -> Unit,
     onEndSelected: (CampusLocation) -> Unit,
-    onUseMyLocation: () -> Unit, // <--- NEW: Callback for the button
+    onUseMyLocation: () -> Unit,
     onClearClick: () -> Unit,
     onToggleMinimize: () -> Unit
 ) {
@@ -57,7 +59,6 @@ fun NavigationControls(
         contentAlignment = Alignment.TopCenter
     ) {
 
-        // --- 1. SETUP CARD ---
         AnimatedVisibility(
             visible = !isMinimized && !isNavigating && activeSearchField == null,
             enter = slideInVertically { -it } + fadeIn(),
@@ -130,7 +131,6 @@ fun NavigationControls(
             }
         }
 
-        // --- 2. SEARCH OVERLAY ---
         AnimatedVisibility(
             visible = activeSearchField != null,
             enter = slideInVertically { it } + fadeIn(),
@@ -153,7 +153,6 @@ fun NavigationControls(
             )
         }
 
-        // --- 3. ACTIVE NAVIGATION ---
         AnimatedVisibility(
             visible = isNavigating,
             enter = slideInVertically { -it } + fadeIn(),
@@ -189,7 +188,6 @@ fun NavigationControls(
             }
         }
 
-        // --- 4. MINIMIZED FAB ---
         AnimatedVisibility(
             visible = isMinimized && !isNavigating && activeSearchField == null,
             modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp)
@@ -208,7 +206,6 @@ fun NavigationControls(
     }
 }
 
-// --- SEARCH OVERLAY WITH "MY LOCATION" ---
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchOverlay(
@@ -220,8 +217,58 @@ fun SearchOverlay(
     onLocationSelected: (CampusLocation) -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
-    val allLocations = MockData.locationList
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val db = remember { FirebaseFirestore.getInstance() }
+
+    var allLocations by remember { mutableStateOf<List<CampusLocation>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    var errorText by remember { mutableStateOf<String?>(null) }
+
+    fun parseIdFromDoc(docId: String): Int {
+        return docId.removePrefix("room_").toIntOrNull() ?: -1
+    }
+
+    fun loadRooms() {
+        scope.launch {
+            isLoading = true
+            errorText = null
+            try {
+                val snap = db.collection("rooms").get().await()
+                allLocations = snap.documents.mapNotNull { doc ->
+                    val name = doc.getString("name") ?: doc.id
+                    val type = doc.getString("type") ?: ""
+                    val description = doc.getString("description") ?: ""
+                    val isFavorite = doc.getBoolean("isFavorite") ?: false
+
+                    val latitude = doc.getDouble("latitude") ?: 0.0
+                    val longitude = doc.getDouble("longitude") ?: 0.0
+
+                    val id = doc.getLong("mockId")?.toInt() ?: parseIdFromDoc(doc.id)
+                    if (id == -1) return@mapNotNull null
+
+                    CampusLocation(
+                        id = id,
+                        name = name,
+                        type = type,
+                        description = description,
+                        latitude = latitude,
+                        longitude = longitude,
+                        isFavorite = isFavorite
+                    )
+                }
+            } catch (e: Exception) {
+                errorText = e.message ?: "Failed to load rooms."
+                allLocations = emptyList()
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        loadRooms()
+    }
 
     val filteredList = if (searchQuery.isEmpty()) allLocations else {
         allLocations.filter {
@@ -265,7 +312,6 @@ fun SearchOverlay(
 
             LazyColumn(modifier = Modifier.fillMaxSize().background(Color.White)) {
 
-                // --- NEW: "USE CURRENT LOCATION" ROW (Only for Start) ---
                 if (isStartField && searchQuery.isEmpty()) {
                     item {
                         Row(
@@ -311,9 +357,39 @@ fun SearchOverlay(
                     }
                 }
 
-                items(filteredList) { location ->
-                    LocationListItem(location = location, onClick = { onLocationSelected(location) })
-                    Divider(color = LightBg, thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))
+                when {
+                    isLoading -> {
+                        item {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator()
+                            }
+                        }
+                    }
+
+                    errorText != null -> {
+                        item {
+                            Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                                Text(
+                                    text = errorText ?: "Something went wrong.",
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Button(onClick = { loadRooms() }) {
+                                    Text("Try again")
+                                }
+                            }
+                        }
+                    }
+
+                    else -> {
+                        items(filteredList) { location ->
+                            LocationListItem(location = location, onClick = { onLocationSelected(location) })
+                            Divider(color = LightBg, thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))
+                        }
+                    }
                 }
             }
         }

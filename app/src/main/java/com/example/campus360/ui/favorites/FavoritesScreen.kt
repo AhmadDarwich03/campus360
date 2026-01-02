@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -18,20 +19,91 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.campus360.data.MockData
-import com.example.campus360.ui.home.LocationListItem
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+
+private data class FavoriteRoom(
+    val docId: String,
+    val id: Int,
+    val name: String,
+    val type: String,
+    val description: String
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FavoritesScreen(
     onLocationClick: (Int) -> Unit
 ) {
+    val scope = rememberCoroutineScope()
+    val db = remember { FirebaseFirestore.getInstance() }
+
     // Trigger to force refresh when items are removed
     var refreshTrigger by remember { mutableIntStateOf(0) }
 
-    // Get the list of favorites
-    val favoriteList = remember(refreshTrigger) {
-        MockData.locationList.filter { it.isFavorite }
+    var loading by remember { mutableStateOf(true) }
+    var errorText by remember { mutableStateOf<String?>(null) }
+
+    var favoriteList by remember { mutableStateOf<List<FavoriteRoom>>(emptyList()) }
+
+    fun parseMockId(docId: String): Int {
+        return docId.removePrefix("room_").toIntOrNull() ?: -1
+    }
+
+    fun refreshFavorites() {
+        scope.launch {
+            loading = true
+            errorText = null
+            try {
+                val snap = db.collection("rooms")
+                    .whereEqualTo("isFavorite", true)
+                    .get()
+                    .await()
+
+                favoriteList = snap.documents.mapNotNull { doc ->
+                    val name = doc.getString("name") ?: doc.id
+                    val type = doc.getString("type") ?: ""
+                    val description = doc.getString("description") ?: ""
+                    val mockId = doc.getLong("mockId")?.toInt() ?: parseMockId(doc.id)
+
+                    if (mockId == -1) return@mapNotNull null
+
+                    FavoriteRoom(
+                        docId = doc.id,
+                        id = mockId,
+                        name = name,
+                        type = type,
+                        description = description
+                    )
+                }
+            } catch (e: Exception) {
+                errorText = e.message ?: "Failed to load favorites."
+                favoriteList = emptyList()
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    LaunchedEffect(refreshTrigger) {
+        refreshFavorites()
+    }
+
+    // IMPORTANT: refresh whenever user returns to this tab/screen
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                refreshFavorites()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     Scaffold(
@@ -43,7 +115,7 @@ fun FavoritesScreen(
                             text = "My Saved Places",
                             fontWeight = FontWeight.Bold
                         )
-                        if (favoriteList.isNotEmpty()) {
+                        if (favoriteList.isNotEmpty() && !loading) {
                             Text(
                                 text = "${favoriteList.size} Saved",
                                 style = MaterialTheme.typography.bodySmall,
@@ -60,7 +132,6 @@ fun FavoritesScreen(
         }
     ) { paddingValues ->
 
-        // --- CONTENT AREA ---
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -68,40 +139,122 @@ fun FavoritesScreen(
                 .padding(paddingValues)
                 .padding(horizontal = 16.dp)
         ) {
-            if (favoriteList.isEmpty()) {
-                // --- STYLIZED EMPTY STATE ---
-                EmptyFavoritesView()
-            } else {
-                // --- FAVORITES LIST ---
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(favoriteList, key = { it.id }) { location ->
-                        // Wrap in AnimatedVisibility for smooth removal
-                        var isVisible by remember { mutableStateOf(true) }
+            when {
+                loading -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = 24.dp),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                }
 
-                        AnimatedVisibility(
-                            visible = isVisible,
-                            exit = shrinkVertically(animationSpec = tween(300)) + fadeOut()
-                        ) {
-                            LocationListItem(
-                                location = location,
-                                isFavorite = true, // It's always true in this list
-                                onClick = { onLocationClick(location.id) },
-                                onFavoriteToggle = {
-                                    // 1. Start animation
-                                    isVisible = false
-                                    // 2. Delay actual data update slightly so animation plays
-                                    location.isFavorite = false
-                                    // (In a real app, you'd verify removal after anim finishes)
-                                    // For now, we rely on the trigger update
-                                }
-                            )
+                errorText != null -> {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = errorText ?: "Something went wrong.",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(onClick = { refreshTrigger++ }) {
+                        Text("Try again")
+                    }
+                }
+
+                favoriteList.isEmpty() -> {
+                    EmptyFavoritesView()
+                }
+
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(favoriteList, key = { it.docId }) { room ->
+                            var isVisible by remember { mutableStateOf(true) }
+
+                            AnimatedVisibility(
+                                visible = isVisible,
+                                exit = shrinkVertically(animationSpec = tween(300)) + fadeOut()
+                            ) {
+                                FavoriteRoomListItem(
+                                    room = room,
+                                    onClick = { onLocationClick(room.id) },
+                                    onRemoveFavorite = {
+                                        isVisible = false
+                                        scope.launch {
+                                            delay(300)
+                                            try {
+                                                db.collection("rooms")
+                                                    .document(room.docId)
+                                                    .update("isFavorite", false)
+                                                    .await()
+                                            } finally {
+                                                refreshTrigger++
+                                            }
+                                        }
+                                    }
+                                )
+                            }
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FavoriteRoomListItem(
+    room: FavoriteRoom,
+    onClick: () -> Unit,
+    onRemoveFavorite: () -> Unit
+) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = room.name,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.sp,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (room.type.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = room.type,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (room.description.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = room.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2
+                    )
+                }
+            }
+
+            IconButton(onClick = onRemoveFavorite) {
+                Icon(
+                    imageVector = Icons.Filled.Star,
+                    contentDescription = "Remove from favorites"
+                )
             }
         }
     }
@@ -112,11 +265,10 @@ fun EmptyFavoritesView() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(bottom = 100.dp), // Push content up slightly
+            .padding(bottom = 100.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Big Faded Star Icon
         Icon(
             imageVector = Icons.Outlined.Star,
             contentDescription = null,

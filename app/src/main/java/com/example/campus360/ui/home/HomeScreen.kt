@@ -1,5 +1,6 @@
 package com.example.campus360.ui.home
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -16,11 +17,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.campus360.data.MockData
 import com.example.campus360.model.CampusLocation
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
 @Composable
 fun HomeScreen(
@@ -28,12 +32,63 @@ fun HomeScreen(
     onLocationClick: (Int) -> Unit,
     onUseMyLocation: () -> Unit // <--- NEW CALLBACK
 ) {
-    // This state acts as a "pulse" to tell the screen to redraw when data changes
-    var refreshTrigger by remember { mutableIntStateOf(0) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val db = remember { FirebaseFirestore.getInstance() }
 
-    // Re-sort the list whenever the trigger changes
-    val locations = remember(refreshTrigger) {
-        MockData.locationList.sortedByDescending { it.isFavorite }
+    var loading by remember { mutableStateOf(true) }
+    var errorText by remember { mutableStateOf<String?>(null) }
+
+    var locations by remember { mutableStateOf<List<CampusLocation>>(emptyList()) }
+
+    fun parseIdFromDoc(docId: String): Int {
+        return docId.removePrefix("room_").toIntOrNull() ?: -1
+    }
+
+    fun loadRooms() {
+        scope.launch {
+            loading = true
+            errorText = null
+            try {
+                val snap = db.collection("rooms").get().await()
+
+                val list = snap.documents.mapNotNull { doc ->
+                    val name = doc.getString("name") ?: doc.id
+                    val type = doc.getString("type") ?: ""
+                    val description = doc.getString("description") ?: ""
+
+                    val isFavorite = doc.getBoolean("isFavorite") ?: false
+
+                    // If you later add these fields to Firestore, they will be used automatically.
+                    val latitude = doc.getDouble("latitude") ?: 0.0
+                    val longitude = doc.getDouble("longitude") ?: 0.0
+
+                    val id = doc.getLong("mockId")?.toInt() ?: parseIdFromDoc(doc.id)
+                    if (id == -1) return@mapNotNull null
+
+                    CampusLocation(
+                        id = id,
+                        name = name,
+                        type = type,
+                        description = description,
+                        latitude = latitude,
+                        longitude = longitude,
+                        isFavorite = isFavorite
+                    )
+                }
+
+                locations = list.sortedByDescending { it.isFavorite }
+            } catch (e: Exception) {
+                errorText = e.message ?: "Failed to load rooms."
+                locations = emptyList()
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        loadRooms()
     }
 
     Column(
@@ -42,14 +97,12 @@ fun HomeScreen(
             .background(MaterialTheme.colorScheme.background)
             .padding(16.dp)
     ) {
-        // 1. Search Bar
         SearchTrigger(onClick = onNavigateToSearch)
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // 2. Use My Location Button
         Button(
-            onClick = { onUseMyLocation() }, // <--- TRIGGER THE CALLBACK HERE
+            onClick = { onUseMyLocation() },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp),
@@ -72,24 +125,65 @@ fun HomeScreen(
             modifier = Modifier.padding(bottom = 8.dp)
         )
 
-        // 3. List of Rooms
-        LazyColumn(
-            modifier = Modifier.fillMaxSize()
-        ) {
-            items(locations, key = { it.id }) { location ->
-                LocationListItem(
-                    location = location,
-                    // Pass the favorite status explicitly so the UI notices the change
-                    isFavorite = location.isFavorite,
-                    onClick = { onLocationClick(location.id) },
-                    onFavoriteToggle = {
-                        // 1. Update the data
-                        location.isFavorite = !location.isFavorite
-                        // 2. Fire the trigger to refresh the UI immediately
-                        refreshTrigger++
-                    }
+        when {
+            loading -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    CircularProgressIndicator()
+                }
+            }
+
+            errorText != null -> {
+                Text(
+                    text = errorText ?: "Something went wrong.",
+                    color = MaterialTheme.colorScheme.error
                 )
                 Spacer(modifier = Modifier.height(12.dp))
+                Button(onClick = { loadRooms() }) {
+                    Text("Try again")
+                }
+            }
+
+            else -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(locations, key = { it.id }) { location ->
+                        LocationListItem(
+                            location = location,
+                            isFavorite = location.isFavorite,
+                            onClick = { onLocationClick(location.id) },
+                            onFavoriteToggle = {
+                                val docId = "room_${location.id}"
+                                val newValue = !location.isFavorite
+
+                                val oldList = locations
+                                locations = locations.map {
+                                    if (it.id == location.id) it.copy(isFavorite = newValue) else it
+                                }.sortedByDescending { it.isFavorite }
+
+                                scope.launch {
+                                    try {
+                                        db.collection("rooms")
+                                            .document(docId)
+                                            .update("isFavorite", newValue)
+                                            .await()
+                                    } catch (e: Exception) {
+                                        locations = oldList
+                                        Toast.makeText(
+                                            context,
+                                            "Failed to update favorite: ${e.message}",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                }
+                            }
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
+                }
             }
         }
     }
@@ -145,7 +239,6 @@ fun LocationListItem(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // Left Side: Text Info
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = location.name,
@@ -161,7 +254,6 @@ fun LocationListItem(
                 )
             }
 
-            // Right Side: Favorite Star
             IconButton(onClick = { onFavoriteToggle() }) {
                 Icon(
                     imageVector = if (isFavorite) Icons.Default.Star else Icons.Outlined.Star,

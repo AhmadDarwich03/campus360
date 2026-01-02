@@ -1,4 +1,4 @@
-package com.example.campus360.data
+package data
 
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.tasks.await

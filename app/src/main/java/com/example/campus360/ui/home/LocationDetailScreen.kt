@@ -2,6 +2,7 @@ package com.example.campus360.ui.home
 
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -24,12 +25,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.campus360.data.BookingItem
-import com.example.campus360.data.BookingRepository
-import com.example.campus360.data.MockData
+import data.BookingItem
+import data.BookingRepository
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -39,7 +41,14 @@ import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 import kotlin.random.Random
-import android.widget.Toast
+
+private data class RoomLocation(
+    val id: Int,
+    val name: String,
+    val type: String,
+    val description: String,
+    val isFavorite: Boolean
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,22 +59,24 @@ fun LocationDetailScreen(
     currentUser: FirebaseUser?,
     onRequireLogin: () -> Unit
 ) {
-    val location = MockData.locationList.find { it.id == locationId }
-    var isFavorite by remember { mutableStateOf(location?.isFavorite ?: false) }
-    val isOccupied = remember { Random.nextBoolean() }
-
-
     // Scroll state for the main content
     val scrollState = rememberScrollState()
 
-    // Booking state
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val bookingRepo = remember { BookingRepository() }
     var isBooking by remember { mutableStateOf(false) }
 
-    // NEW: Room availability (next bookings)
+    val db = remember { FirebaseFirestore.getInstance() }
+
+    var isLoadingLocation by remember { mutableStateOf(true) }
+    var location by remember { mutableStateOf<RoomLocation?>(null) }
+    var isFavorite by remember { mutableStateOf(false) }
+
+    val isOccupied = remember { Random.nextBoolean() }
+
+    // Room availability (next bookings)
     var isLoadingRoomBookings by remember { mutableStateOf(false) }
     var roomBookings by remember { mutableStateOf<List<BookingItem>>(emptyList()) }
 
@@ -108,26 +119,15 @@ fun LocationDetailScreen(
         ).show()
     }
 
-    if (location == null) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("Location not found", color = MaterialTheme.colorScheme.onBackground)
-            Button(onClick = onNavigateBack, modifier = Modifier.padding(top = 16.dp)) {
-                Text("Go Back")
-            }
-        }
-        return
-    }
-
-    // Room document id in Firestore (room_1..room_14)
-    val roomDocId = "room_${location.id}"
+    val roomDocId = "room_$locationId"
 
     fun refreshRoomBookings() {
-        if (location.type == "Exit") return
+        val loc = location ?: return
+        if (loc.type == "Exit") return
 
         scope.launch {
             isLoadingRoomBookings = true
             try {
-                // Load, then filter upcoming locally (avoid extra Firestore range filters)
                 val list = bookingRepo.getRoomBookings(roomDocId)
                 val now = Timestamp.now()
                 roomBookings = list.filter { it.endTime > now }
@@ -139,16 +139,60 @@ fun LocationDetailScreen(
         }
     }
 
-    // Load room bookings when screen opens / when location changes
-    LaunchedEffect(location.id) {
+    LaunchedEffect(locationId) {
+        isLoadingLocation = true
+        try {
+            val doc = db.collection("rooms").document(roomDocId).get().await()
+            if (!doc.exists()) {
+                location = null
+            } else {
+                val name = doc.getString("name") ?: roomDocId
+                val type = doc.getString("type") ?: ""
+                val description = doc.getString("description") ?: ""
+                val fav = doc.getBoolean("isFavorite") ?: false
+
+                location = RoomLocation(
+                    id = locationId,
+                    name = name,
+                    type = type,
+                    description = description,
+                    isFavorite = fav
+                )
+                isFavorite = fav
+            }
+        } catch (e: Exception) {
+            location = null
+            Toast.makeText(context, "Failed to load location: ${e.message}", Toast.LENGTH_LONG).show()
+        } finally {
+            isLoadingLocation = false
+        }
+
         refreshRoomBookings()
+    }
+
+    if (isLoadingLocation) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+
+    val loc = location
+    if (loc == null) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("Location not found", color = MaterialTheme.colorScheme.onBackground)
+            Button(onClick = onNavigateBack, modifier = Modifier.padding(top = 16.dp)) {
+                Text("Go Back")
+            }
+        }
+        return
     }
 
     Scaffold(
         snackbarHost = {
             SnackbarHost(
                 hostState = snackbarHostState,
-                modifier = Modifier.padding(bottom = 96.dp) // push above bottom bar
+                modifier = Modifier.padding(bottom = 96.dp)
             )
         },
         topBar = {
@@ -161,8 +205,30 @@ fun LocationDetailScreen(
                 },
                 actions = {
                     IconButton(onClick = {
-                        isFavorite = !isFavorite
-                        location.isFavorite = isFavorite
+                        // Require login (same pattern as booking)
+                        if (currentUser == null) {
+                            onRequireLogin()
+                            return@IconButton
+                        }
+
+                        val newValue = !isFavorite
+                        isFavorite = newValue
+
+                        scope.launch {
+                            try {
+                                db.collection("rooms")
+                                    .document(roomDocId)
+                                    .update("isFavorite", newValue)
+                                    .await()
+                            } catch (e: Exception) {
+                                isFavorite = !newValue
+                                Toast.makeText(
+                                    context,
+                                    "Failed to update favorite: ${e.message}",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
                     }) {
                         Icon(
                             imageVector = if (isFavorite) Icons.Default.Star else Icons.Outlined.Star,
@@ -191,18 +257,16 @@ fun LocationDetailScreen(
                         .navigationBarsPadding(),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    // 1. BOOK BUTTON (now working)
                     OutlinedButton(
                         onClick = {
                             if (currentUser == null) {
                                 onRequireLogin()
                             } else {
-                                // Refresh so overlap check is based on newest data
                                 refreshRoomBookings()
                                 showBookingDialog = true
                             }
                         },
-                        enabled = location.type != "Exit",
+                        enabled = loc.type != "Exit",
                         modifier = Modifier
                             .weight(1f)
                             .height(56.dp),
@@ -213,9 +277,8 @@ fun LocationDetailScreen(
                         Text("Book")
                     }
 
-                    // 2. NAVIGATE BUTTON (unchanged)
                     Button(
-                        onClick = { onStartNavigation(location.name) },
+                        onClick = { onStartNavigation(loc.name) },
                         modifier = Modifier
                             .weight(1f)
                             .height(56.dp),
@@ -233,7 +296,6 @@ fun LocationDetailScreen(
             }
         }
     ) { paddingValues ->
-        // MAIN CONTENT (mostly unchanged)
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -260,13 +322,13 @@ fun LocationDetailScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             Text(
-                text = location.name,
+                text = loc.name,
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground
             )
             Text(
-                text = location.type,
+                text = loc.type,
                 fontSize = 18.sp,
                 color = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.padding(top = 8.dp)
@@ -274,14 +336,13 @@ fun LocationDetailScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            if (location.type != "Exit") {
+            if (loc.type != "Exit") {
                 StatusChip(isOccupied = isOccupied)
             }
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // NEW: Next bookings card (room availability)
-            if (location.type != "Exit") {
+            if (loc.type != "Exit") {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
@@ -340,7 +401,7 @@ fun LocationDetailScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = location.description,
+                        text = loc.description,
                         fontSize = 16.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 24.sp
@@ -352,7 +413,6 @@ fun LocationDetailScreen(
         }
     }
 
-    // BOOKING DIALOG
     if (showBookingDialog) {
         val isTimeValid = startDateTime != null &&
                 endDateTime != null &&
@@ -372,7 +432,7 @@ fun LocationDetailScreen(
 
         AlertDialog(
             onDismissRequest = { showBookingDialog = false },
-            title = { Text("Book ${location.name}") },
+            title = { Text("Book ${loc.name}") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedButton(
@@ -424,15 +484,12 @@ fun LocationDetailScreen(
                                     end = end.toFirebaseTimestamp(),
                                 )
 
-                                // Close dialog FIRST
                                 showBookingDialog = false
                                 startDateTime = null
                                 endDateTime = null
 
-                                // Refresh availability list on the page
                                 refreshRoomBookings()
 
-                                // Then show confirmation (snackbar)
                                 Toast.makeText(context, "✅ Booking confirmed!", Toast.LENGTH_SHORT).show()
 
                                 snackbarHostState.showSnackbar(
