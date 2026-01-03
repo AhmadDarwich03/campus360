@@ -16,8 +16,10 @@
         android:layout_height="match_parent"
         android:visibility="gone" />
 
+    <!-- This is the ID your current MapFragment.kt is using -->
     <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
-        android:id="@+id/btn_toggle_indoor"
+        android:id="@+id/btn_toggle_map"
+
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
@@ -26,6 +28,19 @@
         android:textColor="@android:color/white"
         android:backgroundTint="@color/bth_teal"
         app:icon="@android:drawable/ic_dialog_map"
-        app:iconTint="@android:color/white"/>
+        app:iconTint="@android:color/white" />
+
+    <!-- Filter button (ID needed by MapFragment.kt) -->
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/btn_filter"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="24dp"
+        android:layout_marginBottom="24dp"
+        android:contentDescription="Filter"
+        android:backgroundTint="@color/bth_teal"
+        app:srcCompat="@android:drawable/ic_menu_sort_by_size"
+        app:tint="@android:color/white" />
 
 </FrameLayout>
