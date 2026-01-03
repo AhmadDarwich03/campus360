@@ -100,8 +100,8 @@ For a detailed deep-dive into the system architecture, component diagrams, and r
 
 1.  **Clone the repository**
     ```bash
-    git clone https://github.com/h25-team23/campus360.git
-    cd campus360
+    git clone https://github.com/bth-dipt-pa1469/h25-team23-campus360.git
+    cd h25-team23-campus360
     ```
 
 2.  **Configuration Files**
