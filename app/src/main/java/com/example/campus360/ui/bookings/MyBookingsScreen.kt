@@ -17,10 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import data.BookingItem
-import data.BookingRepository
-import data.RoomsRepository
-import kotlinx.coroutines.launch
+import androidx.lifecycle.viewmodel.compose.viewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -29,48 +26,42 @@ import java.util.Locale
 @Composable
 fun MyBookingsScreen(
     currentUserId: String?,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    viewModel: MyBookingsViewModel = viewModel()
 ) {
+    val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    
+    // Initial load
+    LaunchedEffect(currentUserId) {
+        if (currentUserId != null) {
+            viewModel.loadBookings(currentUserId)
+        }
+    }
 
-    val bookingRepo = remember { BookingRepository() }
-    val roomsRepo = remember { RoomsRepository() }
+    // Handle messages
+    LaunchedEffect(uiState.message) {
+        uiState.message?.let {
+            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            viewModel.clearMessage()
+        }
+    }
 
-    var loadingBookings by remember { mutableStateOf(false) }
-    var deletingId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(uiState.error) {
+        uiState.error?.let {
+            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+            viewModel.clearMessage()
+        }
+    }
 
-    var roomsMap by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var bookings by remember { mutableStateOf<List<BookingItem>>(emptyList()) }
+    val now = com.google.firebase.Timestamp.now()
+    val upcoming = remember(uiState.bookings) { uiState.bookings.filter { it.endTime > now } }
+    val past = remember(uiState.bookings) { uiState.bookings.filter { it.endTime <= now } }
 
     fun formatTs(ts: com.google.firebase.Timestamp): String {
         val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
         return sdf.format(Date(ts.toDate().time))
     }
-
-    fun refreshBookings() {
-        if (currentUserId == null) return
-
-        scope.launch {
-            loadingBookings = true
-            try {
-                if (roomsMap.isEmpty()) {
-                    roomsMap = roomsRepo.getRoomsMap()
-                }
-                bookings = bookingRepo.getUserBookings(currentUserId)
-            } catch (e: Exception) {
-                Toast.makeText(context, "Failed to load bookings: ${e.message}", Toast.LENGTH_LONG).show()
-            } finally {
-                loadingBookings = false
-            }
-        }
-    }
-
-    LaunchedEffect(currentUserId) { refreshBookings() }
-
-    val now = com.google.firebase.Timestamp.now()
-    val upcoming = remember(bookings) { bookings.filter { it.endTime > now } }
-    val past = remember(bookings) { bookings.filter { it.endTime <= now } }
 
     Scaffold(
         topBar = {
@@ -101,14 +92,14 @@ fun MyBookingsScreen(
                 return@Column
             }
 
-            if (loadingBookings) {
+            if (uiState.isLoading) {
                 Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
                 return@Column
             }
 
-            if (bookings.isEmpty()) {
+            if (uiState.bookings.isEmpty()) {
                 Text("No bookings yet.")
                 return@Column
             }
@@ -141,7 +132,7 @@ fun MyBookingsScreen(
                                 modifier = Modifier.padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                val roomName = roomsMap[b.roomId] ?: b.roomId
+                                val roomName = uiState.roomsMap[b.roomId] ?: b.roomId
 
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text("Room: $roomName", fontWeight = FontWeight.SemiBold)
@@ -149,20 +140,8 @@ fun MyBookingsScreen(
                                 }
 
                                 IconButton(
-                                    enabled = deletingId != b.id,
                                     onClick = {
-                                        scope.launch {
-                                            deletingId = b.id
-                                            try {
-                                                bookingRepo.deleteBooking(b.id)
-                                                Toast.makeText(context, "Booking cancelled", Toast.LENGTH_SHORT).show()
-                                                refreshBookings()
-                                            } catch (e: Exception) {
-                                                Toast.makeText(context, "Cancel failed: ${e.message}", Toast.LENGTH_LONG).show()
-                                            } finally {
-                                                deletingId = null
-                                            }
-                                        }
+                                        viewModel.deleteBooking(b.id, currentUserId)
                                     }
                                 ) {
                                     Icon(Icons.Default.Delete, contentDescription = "Cancel booking")
@@ -203,7 +182,7 @@ fun MyBookingsScreen(
                                 modifier = Modifier.padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                val roomName = roomsMap[b.roomId] ?: b.roomId
+                                val roomName = uiState.roomsMap[b.roomId] ?: b.roomId
 
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text("Room: $roomName", fontWeight = FontWeight.SemiBold)

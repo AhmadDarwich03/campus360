@@ -267,9 +267,9 @@ fun LocationDetailScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            if (loc.type != "Exit") {
-                StatusChip(isOccupied = uiState.isOccupied)
-            }
+//            if (loc.type != "Exit") {
+//                StatusChip(isOccupied = uiState.isOccupied)
+//            }
 
             Spacer(modifier = Modifier.height(24.dp))
 
@@ -427,24 +427,24 @@ fun LocationDetailScreen(
     }
 }
 
-@Composable
-fun StatusChip(isOccupied: Boolean) {
-    val backgroundColor = if (isOccupied) Color(0xFFFFEBEE) else Color(0xFFE8F5E9)
-    val contentColor = if (isOccupied) Color(0xFFD32F2F) else Color(0xFF388E3C)
-    val text = if (isOccupied) "Occupied" else "Available"
-
-    Surface(
-        color = backgroundColor,
-        shape = RoundedCornerShape(50),
-        modifier = Modifier.height(32.dp)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 12.dp)
-        ) {
-            Box(modifier = Modifier.size(8.dp).background(contentColor, CircleShape))
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(text = text, color = contentColor, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        }
-    }
-}
+//@Composable
+//fun StatusChip(isOccupied: Boolean) {
+////    val backgroundColor = if (isOccupied) Color(0xFFFFEBEE) else Color(0xFFE8F5E9)
+////    val contentColor = if (isOccupied) Color(0xFFD32F2F) else Color(0xFF388E3C)
+////    val text = if (isOccupied) "Occupied" else "Available"
+//
+//    Surface(
+//        color = backgroundColor,
+//        shape = RoundedCornerShape(50),
+//        modifier = Modifier.height(32.dp)
+//    ) {
+//        Row(
+//            verticalAlignment = Alignment.CenterVertically,
+//            modifier = Modifier.padding(horizontal = 12.dp)
+//        ) {
+//            Box(modifier = Modifier.size(8.dp).background(contentColor, CircleShape))
+//            Spacer(modifier = Modifier.width(8.dp))
+//            Text(text = text, color = contentColor, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+//        }
+//    }
+//}

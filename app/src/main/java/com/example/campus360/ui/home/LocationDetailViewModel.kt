@@ -3,9 +3,9 @@ package com.example.campus360.ui.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.campus360.model.RoomLocation
+import com.example.campus360.model.BookingItem
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
-import data.BookingItem
 import data.BookingRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

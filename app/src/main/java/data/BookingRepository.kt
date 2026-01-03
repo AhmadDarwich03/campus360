@@ -1,17 +1,10 @@
 package data
 
+import com.example.campus360.model.BookingItem
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.tasks.await
-
-data class BookingItem(
-    val id: String,
-    val roomId: String,
-    val userId: String,
-    val startTime: Timestamp,
-    val endTime: Timestamp
-)
 
 class BookingRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
@@ -75,7 +68,6 @@ class BookingRepository(
         }
     }
 
-    // NEW: Load bookings for one room (we filter "upcoming" locally in UI to avoid extra range filters)
     suspend fun getRoomBookings(roomId: String, limit: Long = 50): List<BookingItem> {
         val snap = db.collection("bookings")
             .whereEqualTo("roomId", roomId)
@@ -99,7 +91,6 @@ class BookingRepository(
         }
     }
 
-    // Cancel booking
     suspend fun deleteBooking(bookingId: String) {
         db.collection("bookings").document(bookingId).delete().await()
     }
