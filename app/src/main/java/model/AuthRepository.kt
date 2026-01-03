@@ -1,4 +1,4 @@
-package com.example.campus360.repository
+package model
 
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser

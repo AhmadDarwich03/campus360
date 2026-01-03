@@ -1,7 +1,7 @@
 package com.example.campus360.ui
 
 import androidx.lifecycle.ViewModel
-import com.example.campus360.repository.AuthRepository
+import model.AuthRepository
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.flow.MutableStateFlow
