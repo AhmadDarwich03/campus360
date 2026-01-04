@@ -14,9 +14,19 @@ object RouteUtils {
     enum class InstructionType { STRAIGHT, LEFT, RIGHT, ARRIVE, START }
 
     /**
-     * Analyzes a list of LatLng points and returns a list of human-readable instructions.
+     * Simple data class to avoid dependency on Android LatLng in unit tests (and core logic).
      */
+    data class NavPoint(val latitude: Double, val longitude: Double)
+
     fun generateInstructions(path: List<LatLng>): List<Instruction> {
+        return generateInstructionsFromPoints(path.map { NavPoint(it.latitude, it.longitude) })
+    }
+
+    /**
+     * Analyzes a list of points and returns a list of human-readable instructions.
+     * Use this method for testing or with pure data classes.
+     */
+    fun generateInstructionsFromPoints(path: List<NavPoint>): List<Instruction> {
         if (path.size < 2) return emptyList()
 
         val instructions = mutableListOf<Instruction>()
@@ -64,7 +74,7 @@ object RouteUtils {
 
     // --- GEOMETRY MATH ---
 
-    private fun calculateDistance(p1: LatLng, p2: LatLng): Double {
+    private fun calculateDistance(p1: NavPoint, p2: NavPoint): Double {
         val R = 6371e3 // Earth radius in meters
         val lat1 = Math.toRadians(p1.latitude)
         val lat2 = Math.toRadians(p2.latitude)
@@ -78,7 +88,7 @@ object RouteUtils {
         return R * c
     }
 
-    private fun getTurnType(p1: LatLng, p2: LatLng, p3: LatLng): InstructionType {
+    private fun getTurnType(p1: NavPoint, p2: NavPoint, p3: NavPoint): InstructionType {
         val bearing1 = calculateBearing(p1, p2)
         val bearing2 = calculateBearing(p2, p3)
 
@@ -95,7 +105,7 @@ object RouteUtils {
         }
     }
 
-    private fun calculateBearing(p1: LatLng, p2: LatLng): Double {
+    private fun calculateBearing(p1: NavPoint, p2: NavPoint): Double {
         val lat1 = Math.toRadians(p1.latitude)
         val lat2 = Math.toRadians(p2.latitude)
         val dLon = Math.toRadians(p2.longitude - p1.longitude)

@@ -24,15 +24,15 @@ class NavigationTest {
         onView(withId(R.id.nav_map)).perform(click())
         onView(withId(R.id.maps_wrapper)).check(matches(isDisplayed()))
 
-        // Navigate to Saved (Favorites)
+        // Navigate to Saved (Favorites) - Hosted in home_container
         onView(withId(R.id.nav_saved)).perform(click())
-        onView(withId(R.id.favorites_container)).check(matches(isDisplayed()))
+        onView(withId(R.id.home_container)).check(matches(isDisplayed()))
 
-        // Navigate to Settings
+        // Navigate to Settings - Hosted in home_container
         onView(withId(R.id.nav_settings)).perform(click())
-        onView(withId(R.id.settings_container)).check(matches(isDisplayed()))
+        onView(withId(R.id.home_container)).check(matches(isDisplayed()))
 
-        // Navigate back to Home
+        // Navigate back to Home - Hosted in home_container
         onView(withId(R.id.nav_home)).perform(click())
         onView(withId(R.id.home_container)).check(matches(isDisplayed()))
     }

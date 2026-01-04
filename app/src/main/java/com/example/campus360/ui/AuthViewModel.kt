@@ -8,23 +8,25 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-class AuthViewModel : ViewModel() {
-    private val repository = AuthRepository()
+class AuthViewModel(
+    private val repository: AuthRepository = AuthRepository(),
+    private val auth: FirebaseAuth = FirebaseAuth.getInstance()
+) : ViewModel() {
 
     private val _user = MutableStateFlow<FirebaseUser?>(repository.currentUser)
     val user: StateFlow<FirebaseUser?> = _user.asStateFlow()
 
-    private val authStateListener = FirebaseAuth.AuthStateListener { auth ->
-        _user.value = auth.currentUser
+    private val authStateListener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+        _user.value = firebaseAuth.currentUser
     }
 
     init {
-        FirebaseAuth.getInstance().addAuthStateListener(authStateListener)
+        auth.addAuthStateListener(authStateListener)
     }
 
     override fun onCleared() {
         super.onCleared()
-        FirebaseAuth.getInstance().removeAuthStateListener(authStateListener)
+        auth.removeAuthStateListener(authStateListener)
     }
 
     suspend fun signIn(email: String, pass: String): String? {
