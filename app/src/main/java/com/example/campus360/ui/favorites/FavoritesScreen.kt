@@ -26,6 +26,9 @@ import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import androidx.compose.ui.platform.LocalContext // IMPORTED
+import androidx.compose.ui.res.stringResource   // IMPORTED
+import com.example.campus360.R            // IMPORTED
 
 private data class FavoriteRoom(
     val docId: String,
@@ -42,6 +45,7 @@ fun FavoritesScreen(
 ) {
     val scope = rememberCoroutineScope()
     val db = remember { FirebaseFirestore.getInstance() }
+    val context = LocalContext.current // Needed for non-UI string loading
 
     // Trigger to force refresh when items are removed
     var refreshTrigger by remember { mutableIntStateOf(0) }
@@ -82,7 +86,8 @@ fun FavoritesScreen(
                     )
                 }
             } catch (e: Exception) {
-                errorText = e.message ?: "Failed to load favorites."
+                // FIX: context.getString
+                errorText = e.message ?: context.getString(R.string.fav_error_load)
                 favoriteList = emptyList()
             } finally {
                 loading = false
@@ -111,13 +116,15 @@ fun FavoritesScreen(
             CenterAlignedTopAppBar(
                 title = {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        // FIX: stringResource
                         Text(
-                            text = "My Saved Places",
+                            text = stringResource(R.string.fav_title),
                             fontWeight = FontWeight.Bold
                         )
                         if (favoriteList.isNotEmpty() && !loading) {
+                            // FIX: stringResource inside string template
                             Text(
-                                text = "${favoriteList.size} Saved",
+                                text = "${favoriteList.size} ${stringResource(R.string.fav_count_suffix)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.secondary
                             )
@@ -154,12 +161,14 @@ fun FavoritesScreen(
                 errorText != null -> {
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = errorText ?: "Something went wrong.",
+                        // FIX: stringResource (reusing generic error from Home step)
+                        text = errorText ?: stringResource(R.string.error_generic),
                         color = MaterialTheme.colorScheme.error
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Button(onClick = { refreshTrigger++ }) {
-                        Text("Try again")
+                        // FIX: stringResource (reusing button text from Home step)
+                        Text(stringResource(R.string.btn_try_again))
                     }
                 }
 
@@ -253,7 +262,8 @@ private fun FavoriteRoomListItem(
             IconButton(onClick = onRemoveFavorite) {
                 Icon(
                     imageVector = Icons.Filled.Star,
-                    contentDescription = "Remove from favorites"
+                    // FIX: stringResource
+                    contentDescription = stringResource(R.string.cd_remove_fav)
                 )
             }
         }
@@ -279,7 +289,8 @@ fun EmptyFavoritesView() {
         Spacer(modifier = Modifier.height(24.dp))
 
         Text(
-            text = "No Favorites Yet",
+            // FIX: stringResource
+            text = stringResource(R.string.fav_empty_title),
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground
@@ -288,7 +299,8 @@ fun EmptyFavoritesView() {
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = "Browse rooms and click the star icon\nto save them for quick access.",
+            // FIX: stringResource
+            text = stringResource(R.string.fav_empty_body),
             fontSize = 16.sp,
             color = MaterialTheme.colorScheme.secondary,
             textAlign = TextAlign.Center,

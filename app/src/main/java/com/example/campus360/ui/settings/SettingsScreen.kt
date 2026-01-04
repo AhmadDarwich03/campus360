@@ -3,33 +3,36 @@ package com.example.campus360.ui.settings
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.ui.text.style.TextOverflow
-import data.BookingRepository
+import androidx.compose.ui.window.Dialog
+import com.example.campus360.R
 import com.example.campus360.model.BookingItem
+import data.BookingRepository
 import data.RoomsRepository
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -43,24 +46,45 @@ fun SettingsScreen(
     onLogoutClick: () -> Unit,
     onViewAllBookings: () -> Unit = {}
 ) {
-    var selectedLanguage by remember { mutableStateOf("English") }
+    // 1. STATE FOR LOADING OVERLAY
+    var isSwitchingLanguage by remember { mutableStateOf(false) }
+
+    // 2. DETECT CURRENT LANGUAGE
+    val currentLocale = Locale.getDefault().language
+    var selectedLanguage by remember { mutableStateOf(if (currentLocale == "sv") "Svenska" else "English") }
     val languages = listOf("English", "Svenska")
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var isSeeding by remember { mutableStateOf(false) }
 
-    val bookingRepo = remember { BookingRepository() }
-    val roomsRepo = remember { RoomsRepository() }
-
-    var bookings by remember { mutableStateOf<List<BookingItem>>(emptyList()) }
-    var roomsMap by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var isLoadingBookings by remember { mutableStateOf(false) }
+    // 3. THE LOADING DIALOG (Visible when switching languages)
+    if (isSwitchingLanguage) {
+        Dialog(onDismissRequest = {}) {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                modifier = Modifier.padding(16.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = stringResource(R.string.changing_language),
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text("Settings", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.settings_title), fontWeight = FontWeight.Bold) },
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                     titleContentColor = MaterialTheme.colorScheme.onBackground
@@ -78,7 +102,7 @@ fun SettingsScreen(
         ) {
 
             Text(
-                text = "Profile",
+                text = stringResource(R.string.profile_section),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -103,14 +127,14 @@ fun SettingsScreen(
 
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = currentUserEmail ?: "Not logged in",
+                                text = currentUserEmail ?: stringResource(R.string.not_logged_in),
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = currentUserId?.let { "UID: ${it.take(8)}..." } ?: "Login required to book rooms",
+                                text = currentUserId?.let { "UID: ${it.take(8)}..." } ?: stringResource(R.string.login_required),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                             )
                         }
@@ -123,12 +147,12 @@ fun SettingsScreen(
                             Button(
                                 onClick = onLoginClick,
                                 modifier = Modifier.weight(1f)
-                            ) { Text("Log in") }
+                            ) { Text(stringResource(R.string.btn_login)) }
                         } else {
                             OutlinedButton(
                                 onClick = onLogoutClick,
                                 modifier = Modifier.weight(1f)
-                            ) { Text("Log out") }
+                            ) { Text(stringResource(R.string.btn_logout)) }
                         }
                     }
                 }
@@ -140,8 +164,6 @@ fun SettingsScreen(
             if (currentUserId != null) {
                 val bookingRepo = remember { BookingRepository() }
                 val roomsRepo = remember { RoomsRepository() }
-                val scope = rememberCoroutineScope()
-                val context = LocalContext.current
 
                 var loadingBookings by remember { mutableStateOf(false) }
                 var deletingId by remember { mutableStateOf<String?>(null) }
@@ -160,7 +182,6 @@ fun SettingsScreen(
                             if (roomsMap.isEmpty()) {
                                 roomsMap = roomsRepo.getRoomsMap()
                             }
-
                             val list = bookingRepo.getUserBookings(currentUserId)
                             val now = com.google.firebase.Timestamp.now()
                             bookings = list.filter { it.endTime > now }
@@ -175,7 +196,7 @@ fun SettingsScreen(
                 LaunchedEffect(currentUserId) { refreshBookings() }
 
                 Text(
-                    text = "My bookings",
+                    text = stringResource(R.string.my_bookings_section),
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
@@ -193,7 +214,7 @@ fun SettingsScreen(
                         }
                     } else if (bookings.isEmpty()) {
                         Text(
-                            text = "No upcoming bookings yet.",
+                            text = stringResource(R.string.no_bookings),
                             modifier = Modifier.padding(16.dp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -219,7 +240,7 @@ fun SettingsScreen(
                                         val roomName = roomsMap[b.roomId] ?: b.roomId
 
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text("Room: $roomName", fontWeight = FontWeight.SemiBold)
+                                            Text("${stringResource(R.string.room_label)} $roomName", fontWeight = FontWeight.SemiBold)
                                             Text("${formatTs(b.startTime)}  →  ${formatTs(b.endTime)}")
                                         }
 
@@ -230,7 +251,9 @@ fun SettingsScreen(
                                                     deletingId = b.id
                                                     try {
                                                         bookingRepo.deleteBooking(b.id)
-                                                        Toast.makeText(context, "Booking cancelled", Toast.LENGTH_SHORT).show()
+                                                        // FIX: Use context.getString() here, NOT stringResource()
+                                                        val msg = context.getString(R.string.booking_cancelled)
+                                                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                                         refreshBookings()
                                                     } catch (e: Exception) {
                                                         Toast.makeText(context, "Cancel failed: ${e.message}", Toast.LENGTH_LONG).show()
@@ -255,7 +278,7 @@ fun SettingsScreen(
                         onClick = onViewAllBookings,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("View all bookings")
+                        Text(stringResource(R.string.view_all_bookings))
                     }
                 }
 
@@ -263,7 +286,7 @@ fun SettingsScreen(
             }
 
             Text(
-                text = "Appearance",
+                text = stringResource(R.string.appearance_section),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -284,13 +307,13 @@ fun SettingsScreen(
                 ) {
                     Column {
                         Text(
-                            text = "Dark Mode",
+                            text = stringResource(R.string.dark_mode),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = if (isDarkTheme) "On" else "Off",
+                            text = if (isDarkTheme) stringResource(R.string.on) else stringResource(R.string.off),
                             fontSize = 14.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         )
@@ -309,7 +332,7 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(32.dp))
 
             Text(
-                text = "Language",
+                text = stringResource(R.string.language_section),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -329,8 +352,18 @@ fun SettingsScreen(
                                 .selectable(
                                     selected = (language == selectedLanguage),
                                     onClick = {
-                                        selectedLanguage = language
-                                        onLanguageChanged(language)
+                                        // 4. LANGUAGE SWITCH LOGIC
+                                        if (language != selectedLanguage) {
+                                            selectedLanguage = language
+                                            isSwitchingLanguage = true
+
+                                            // Launch coroutine: Show dialog -> Wait -> Switch
+                                            scope.launch {
+                                                delay(500) // Small delay so user sees "Changing language..."
+                                                val code = if (language == "Svenska") "sv" else "en"
+                                                onLanguageChanged(code)
+                                            }
+                                        }
                                     },
                                     role = Role.RadioButton
                                 )

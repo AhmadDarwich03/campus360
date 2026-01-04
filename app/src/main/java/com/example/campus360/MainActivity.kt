@@ -1,11 +1,12 @@
 package com.example.campus360
 
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import android.os.Bundle
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.ComposeView
@@ -113,9 +114,15 @@ class MainActivity : AppCompatActivity() {
                                 val mode = if (enableDark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
                                 AppCompatDelegate.setDefaultNightMode(mode)
                             },
-                            onLanguageChanged = {},
 
-                            // Profile info + actions
+                            // --- THIS IS THE NEW PART ---
+                            onLanguageChanged = { langCode ->
+                                // This tells Android to restart the app in the new language
+                                val localeList = LocaleListCompat.forLanguageTags(langCode)
+                                AppCompatDelegate.setApplicationLocales(localeList)
+                            },
+                            // ----------------------------
+
                             currentUserEmail = currentUser?.email,
                             currentUserId = currentUser?.uid,
                             onLoginClick = {

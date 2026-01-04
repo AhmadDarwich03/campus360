@@ -1,7 +1,9 @@
 package com.example.campus360.ui.bookings
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.campus360.R
 import com.example.campus360.model.BookingItem
 import data.BookingRepository
 import data.RoomsRepository
@@ -19,7 +21,8 @@ data class MyBookingsUiState(
     val message: String? = null
 )
 
-class MyBookingsViewModel : ViewModel() {
+// CHANGE: Inherit from AndroidViewModel to access strings
+class MyBookingsViewModel(application: Application) : AndroidViewModel(application) {
 
     private val bookingRepo = BookingRepository()
     private val roomsRepo = RoomsRepository()
@@ -27,11 +30,15 @@ class MyBookingsViewModel : ViewModel() {
     private val _uiState = MutableStateFlow(MyBookingsUiState())
     val uiState: StateFlow<MyBookingsUiState> = _uiState.asStateFlow()
 
+    // Helper to get translated strings
+    private fun getString(resId: Int): String {
+        return getApplication<Application>().getString(resId)
+    }
+
     fun loadBookings(userId: String) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             try {
-                // Load rooms map if needed
                 if (_uiState.value.roomsMap.isEmpty()) {
                     val map = roomsRepo.getRoomsMap()
                     _uiState.update { it.copy(roomsMap = map) }
@@ -49,8 +56,11 @@ class MyBookingsViewModel : ViewModel() {
         viewModelScope.launch {
             try {
                 bookingRepo.deleteBooking(bookingId)
-                _uiState.update { it.copy(message = "Booking cancelled") }
-                // Refresh list
+
+                // CHANGE: Use the translated string
+                val msg = getString(R.string.booking_cancelled)
+                _uiState.update { it.copy(message = msg) }
+
                 val list = bookingRepo.getUserBookings(userId)
                 _uiState.update { it.copy(bookings = list) }
             } catch (e: Exception) {

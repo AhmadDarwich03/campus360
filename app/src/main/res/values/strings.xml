@@ -1,11 +1,120 @@
 <resources>
     <string name="app_name">Campus360</string>
-    <!-- TODO: Remove or change this placeholder text -->
-    <string name="hello_blank_fragment">Hello blank fragment</string>
-    <string name="search_for_a_room_hint">Search for a room...</string>
-    <string name="filter_rooms_content_description">Filter rooms</string>
-    <string name="floor_1_button_text">Floor 1</string>
-    <string name="floor_2_button_text">Floor 2</string>
-    <string name="floor_3_button_text">Floor 3</string>
-    <string name="floor_map_content_description">Floor map</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="profile_section">Profile</string>
+    <string name="not_logged_in">Not logged in</string>
+    <string name="login_required">Login required to book rooms</string>
+    <string name="btn_login">Log in</string>
+    <string name="btn_logout">Log out</string>
+
+    <string name="my_bookings_section">My bookings</string>
+    <string name="no_bookings">No upcoming bookings yet.</string>
+    <string name="view_all_bookings">View all bookings</string>
+    <string name="room_label">Room:</string>
+    <string name="booking_cancelled">Booking cancelled</string>
+
+    <string name="appearance_section">Appearance</string>
+    <string name="dark_mode">Dark Mode</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+
+    <string name="language_section">Language</string>
+
+    <string name="btn_use_my_location">USE MY LOCATION</string>
+    <string name="header_popular_places">Popular Places</string>
+    <string name="search_placeholder">Search rooms or POIs...</string>
+    <string name="btn_try_again">Try again</string>
+    <string name="error_generic">Something went wrong.</string>
+    <string name="error_load_rooms">Failed to load rooms.</string>
+    <string name="error_update_favorite">Failed to update favorite: %1$s</string>
+    <string name="cd_search">Search</string>
+    <string name="cd_favorite">Favorite</string>
+
+    <string name="detail_title">Details</string>
+    <string name="detail_not_found">Location not found</string>
+    <string name="btn_go_back">Go Back</string>
+    <string name="cd_back">Back</string>
+    <string name="btn_book">Book</string>
+    <string name="btn_navigate">Navigate</string>
+    <string name="header_next_bookings">Next bookings</string>
+    <string name="no_bookings_room">No upcoming bookings for this room.</string>
+    <string name="header_about">About</string>
+
+    <string name="dialog_book_title">Book %1$s</string>
+    <string name="picker_start_fmt">Start: %1$s</string>
+    <string name="picker_start_hint">Pick start time</string>
+    <string name="picker_end_fmt">End: %1$s</string>
+    <string name="picker_end_hint">Pick end time</string>
+    <string name="error_end_before_start">End time must be after start time.</string>
+    <string name="error_overlap">Selected time overlaps with an existing booking.</string>
+    <string name="btn_booking_progress">Booking...</string>
+    <string name="btn_confirm">Confirm</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="error_load_loc">Failed to load location: %1$s</string>
+
+    <string name="fav_title">My Saved Places</string>
+    <string name="fav_count_suffix">Saved</string>
+    <string name="fav_error_load">Failed to load favorites.</string>
+    <string name="fav_empty_title">No Favorites Yet</string>
+    <string name="fav_empty_body">Browse rooms and click the star icon\nto save them for quick access.</string>
+    <string name="cd_remove_fav">Remove from favorites</string>
+
+    <string name="my_bookings_title">My bookings</string>
+    <string name="bookings_login_required">You must log in to view bookings.</string>
+    <string name="bookings_empty">No bookings yet.</string>
+    <string name="bookings_upcoming_header">Upcoming</string>
+    <string name="bookings_upcoming_empty">No upcoming bookings.</string>
+    <string name="bookings_past_header">Past</string>
+    <string name="bookings_past_empty">No past bookings.</string>
+    <string name="cd_cancel_booking">Cancel booking</string>
+
+    <string name="booking_success">Booking confirmed!</string>
+
+    <string name="search_hint">Search rooms...</string>
+    <string name="cd_filter">Filter</string>
+    <string name="cd_clear_search">Clear search</string>
+    <string name="no_results">No results found.\nCheck your spelling or filters.</string>
+    <string name="filter_title">Filter Search Results</string>
+    <string name="btn_apply_filters">Apply Filters</string>
+
+    <string name="cat_rooms">Rooms</string>
+    <string name="cat_exits">Exits</string>
+    <string name="cat_toilets">Toilets</string>
+    <string name="cat_cafe">Cafe</string>
+    <string name="cat_dining">Dining</string>
+    <string name="cat_hallway">Hallway</string>
+    <string name="cat_staff">Staff</string>
+
+    <string name="login_welcome">Welcome to Campus360</string>
+    <string name="label_email">Email</string>
+    <string name="label_password">Password</string>
+    <string name="btn_sign_in">Sign In</string>
+    <string name="btn_create_account">Create Account</string>
+    <string name="error_unknown">Unknown error</string>
+
+    <string name="nav_title">Find your way</string>
+    <string name="lbl_start_point">Start Point</string>
+    <string name="lbl_destination">Destination</string>
+    <string name="btn_clear_selection">Clear Selection</string>
+    <string name="title_choose_start">Choose Start Point</string>
+    <string name="title_choose_end">Choose Destination</string>
+    <string name="nav_then">Then: %1$s</string>
+    <string name="btn_stop_nav">Stop Navigation</string>
+    <string name="btn_show_outdoor">Show Outdoor</string>
+    <string name="btn_show_indoor">Show Indoor</string>
+    <string name="search_map_hint">Search room, coffee, etc...</string>
+    <string name="use_current_location">Use Current Location</string>
+    <string name="error_not_on_campus">Go to school first</string>
+    <string name="filter_map_title">Filter Map</string>
+    <string name="btn_apply">Apply</string>
+    <string name="cd_close">Close</string>
+    <string name="cd_menu">Menu</string>
+
+    <string name="nav_home">Home</string>
+    <string name="nav_map">Map</string>
+    <string name="nav_saved">Saved</string>
+    <string name="nav_settings">Settings</string>
+
+    <string name="changing_language">Changing language...</string>
 </resources>

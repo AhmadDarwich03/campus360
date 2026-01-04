@@ -21,6 +21,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.ui.res.stringResource // IMPORTED
+import com.example.campus360.R          // IMPORTED
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -31,7 +33,7 @@ fun MyBookingsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
-    
+
     // Initial load
     LaunchedEffect(currentUserId) {
         if (currentUserId != null) {
@@ -66,10 +68,12 @@ fun MyBookingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("My bookings", fontWeight = FontWeight.Bold) },
+                // FIX: stringResource
+                title = { Text(stringResource(R.string.my_bookings_title), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        // FIX: stringResource
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -88,7 +92,8 @@ fun MyBookingsScreen(
                 .padding(24.dp)
         ) {
             if (currentUserId == null) {
-                Text("You must log in to view bookings.")
+                // FIX: stringResource
+                Text(stringResource(R.string.bookings_login_required))
                 return@Column
             }
 
@@ -100,12 +105,14 @@ fun MyBookingsScreen(
             }
 
             if (uiState.bookings.isEmpty()) {
-                Text("No bookings yet.")
+                // FIX: stringResource
+                Text(stringResource(R.string.bookings_empty))
                 return@Column
             }
 
             Text(
-                text = "Upcoming",
+                // FIX: stringResource
+                text = stringResource(R.string.bookings_upcoming_header),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -113,7 +120,8 @@ fun MyBookingsScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             if (upcoming.isEmpty()) {
-                Text("No upcoming bookings.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // FIX: stringResource
+                Text(stringResource(R.string.bookings_upcoming_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 LazyColumn(
                     modifier = Modifier
@@ -135,7 +143,8 @@ fun MyBookingsScreen(
                                 val roomName = uiState.roomsMap[b.roomId] ?: b.roomId
 
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("Room: $roomName", fontWeight = FontWeight.SemiBold)
+                                    // FIX: stringResource for label
+                                    Text("${stringResource(R.string.room_label)} $roomName", fontWeight = FontWeight.SemiBold)
                                     Text("${formatTs(b.startTime)}  →  ${formatTs(b.endTime)}")
                                 }
 
@@ -144,7 +153,11 @@ fun MyBookingsScreen(
                                         viewModel.deleteBooking(b.id, currentUserId)
                                     }
                                 ) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Cancel booking")
+                                    Icon(
+                                        Icons.Default.Delete,
+                                        // FIX: stringResource
+                                        contentDescription = stringResource(R.string.cd_cancel_booking)
+                                    )
                                 }
                             }
                         }
@@ -155,7 +168,8 @@ fun MyBookingsScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             Text(
-                text = "Past",
+                // FIX: stringResource
+                text = stringResource(R.string.bookings_past_header),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -163,7 +177,8 @@ fun MyBookingsScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             if (past.isEmpty()) {
-                Text("No past bookings.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // FIX: stringResource
+                Text(stringResource(R.string.bookings_past_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 LazyColumn(
                     modifier = Modifier
@@ -185,7 +200,8 @@ fun MyBookingsScreen(
                                 val roomName = uiState.roomsMap[b.roomId] ?: b.roomId
 
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("Room: $roomName", fontWeight = FontWeight.SemiBold)
+                                    // FIX: stringResource
+                                    Text("${stringResource(R.string.room_label)} $roomName", fontWeight = FontWeight.SemiBold)
                                     Text("${formatTs(b.startTime)}  →  ${formatTs(b.endTime)}")
                                 }
                                 // No delete button for past bookings

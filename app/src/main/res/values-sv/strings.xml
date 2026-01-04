@@ -1,0 +1,120 @@
+<resources>
+    <string name="app_name">Campus360</string>
+
+    <string name="settings_title">Inställningar</string>
+    <string name="profile_section">Profil</string>
+    <string name="not_logged_in">Ej inloggad</string>
+    <string name="login_required">Logga in för att boka rum</string>
+    <string name="btn_login">Logga in</string>
+    <string name="btn_logout">Logga ut</string>
+
+    <string name="my_bookings_section">Mina bokningar</string>
+    <string name="no_bookings">Inga kommande bokningar.</string>
+    <string name="view_all_bookings">Visa alla bokningar</string>
+    <string name="room_label">Rum:</string>
+    <string name="booking_cancelled">Bokning avbokad</string>
+
+    <string name="appearance_section">Utseende</string>
+    <string name="dark_mode">Mörkt läge</string>
+    <string name="on">På</string>
+    <string name="off">Av</string>
+
+    <string name="language_section">Språk</string>
+
+    <string name="btn_use_my_location">ANVÄND MIN PLATS</string>
+    <string name="header_popular_places">Populära platser</string>
+    <string name="search_placeholder">Sök rum eller platser...</string>
+    <string name="btn_try_again">Försök igen</string>
+    <string name="error_generic">Något gick fel.</string>
+    <string name="error_load_rooms">Misslyckades att ladda rum.</string>
+    <string name="error_update_favorite">Kunde inte uppdatera favorit: %1$s</string>
+    <string name="cd_search">Sök</string>
+    <string name="cd_favorite">Favorit</string>
+
+    <string name="detail_title">Detaljer</string>
+    <string name="detail_not_found">Plats hittades inte</string>
+    <string name="btn_go_back">Gå tillbaka</string>
+    <string name="cd_back">Tillbaka</string>
+    <string name="btn_book">Boka</string>
+    <string name="btn_navigate">Navigera</string>
+    <string name="header_next_bookings">Kommande bokningar</string>
+    <string name="no_bookings_room">Inga kommande bokningar för detta rum.</string>
+    <string name="header_about">Om</string>
+
+    <string name="dialog_book_title">Boka %1$s</string>
+    <string name="picker_start_fmt">Start: %1$s</string>
+    <string name="picker_start_hint">Välj starttid</string>
+    <string name="picker_end_fmt">Slut: %1$s</string>
+    <string name="picker_end_hint">Välj sluttid</string>
+    <string name="error_end_before_start">Sluttid måste vara efter starttid.</string>
+    <string name="error_overlap">Vald tid krockar med en befintlig bokning.</string>
+    <string name="btn_booking_progress">Bokar...</string>
+    <string name="btn_confirm">Bekräfta</string>
+    <string name="btn_cancel">Avbryt</string>
+    <string name="error_load_loc">Kunde inte ladda plats: %1$s</string>
+
+    <string name="fav_title">Mina sparade platser</string>
+    <string name="fav_count_suffix">Sparade</string>
+    <string name="fav_error_load">Kunde inte ladda favoriter.</string>
+    <string name="fav_empty_title">Inga favoriter än</string>
+    <string name="fav_empty_body">Bläddra bland rum och klicka på stjärnan\nför att spara dem här.</string>
+    <string name="cd_remove_fav">Ta bort från favoriter</string>
+
+    <string name="my_bookings_title">Mina bokningar</string>
+    <string name="bookings_login_required">Du måste logga in för att se bokningar.</string>
+    <string name="bookings_empty">Inga bokningar än.</string>
+    <string name="bookings_upcoming_header">Kommande</string>
+    <string name="bookings_upcoming_empty">Inga kommande bokningar.</string>
+    <string name="bookings_past_header">Tidigare</string>
+    <string name="bookings_past_empty">Inga tidigare bokningar.</string>
+    <string name="cd_cancel_booking">Avboka</string>
+
+    <string name="booking_success">Bokning bekräftad!</string>
+
+    <string name="search_hint">Sök rum...</string>
+    <string name="cd_filter">Filtrera</string>
+    <string name="cd_clear_search">Rensa sökning</string>
+    <string name="no_results">Inga resultat hittades.\nKontrollera stavning eller filter.</string>
+    <string name="filter_title">Filtrera sökresultat</string>
+    <string name="btn_apply_filters">Använd filter</string>
+
+    <string name="cat_rooms">Rum</string>
+    <string name="cat_exits">Utgångar</string>
+    <string name="cat_toilets">Toaletter</string>
+    <string name="cat_cafe">Café</string>
+    <string name="cat_dining">Matplats</string>
+    <string name="cat_hallway">Korridor</string>
+    <string name="cat_staff">Personal</string>
+
+    <string name="login_welcome">Välkommen till Campus360</string>
+    <string name="label_email">E-post</string>
+    <string name="label_password">Lösenord</string>
+    <string name="btn_sign_in">Logga in</string>
+    <string name="btn_create_account">Skapa konto</string>
+    <string name="error_unknown">Okänt fel</string>
+
+    <string name="nav_title">Hitta vägen</string>
+    <string name="lbl_start_point">Startpunkt</string>
+    <string name="lbl_destination">Destination</string>
+    <string name="btn_clear_selection">Rensa val</string>
+    <string name="title_choose_start">Välj startpunkt</string>
+    <string name="title_choose_end">Välj destination</string>
+    <string name="nav_then">Sen: %1$s</string>
+    <string name="btn_stop_nav">Avsluta navigering</string>
+    <string name="btn_show_outdoor">Visa utomhus</string>
+    <string name="btn_show_indoor">Visa inomhus</string>
+    <string name="search_map_hint">Sök rum, kaffe, etc...</string>
+    <string name="use_current_location">Använd min plats</string>
+    <string name="error_not_on_campus">Du måste vara på campus</string>
+    <string name="filter_map_title">Filtrera karta</string>
+    <string name="btn_apply">Använd</string>
+    <string name="cd_close">Stäng</string>
+    <string name="cd_menu">Meny</string>
+
+    <string name="nav_home">Hem</string>
+    <string name="nav_map">Karta</string>
+    <string name="nav_saved">Sparat</string>
+    <string name="nav_settings">Inställningar</string>
+
+    <string name="changing_language">Byter språk...</string>
+</resources>
