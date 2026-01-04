@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,16 +20,21 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
+// --- Local Data Models ---
 private data class SearchLocation(
     val id: Int,
     val name: String,
     val type: String,
     val description: String
 )
+
+// --- Filter Definitions ---
+private enum class SearchFilterCategory { ROOMS, EXITS, TOILETS, CAFE, DINING, HALLWAY, STAFF }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,6 +46,10 @@ fun SearchScreen(
     val db = remember { FirebaseFirestore.getInstance() }
 
     var searchQuery by remember { mutableStateOf("") }
+    var showFilterDialog by remember { mutableStateOf(false) }
+
+    // Default: All filters active
+    var activeFilters by remember { mutableStateOf(SearchFilterCategory.values().toSet()) }
 
     // Firestore data state
     var loading by remember { mutableStateOf(true) }
@@ -84,14 +94,20 @@ fun SearchScreen(
         loadRooms()
     }
 
-    val filteredList = remember(searchQuery, allLocations) {
-        if (searchQuery.isBlank()) {
-            allLocations
-        } else {
-            allLocations.filter {
-                it.name.contains(searchQuery, ignoreCase = true) ||
-                        it.type.contains(searchQuery, ignoreCase = true)
+    // --- FILTER LOGIC ---
+    val filteredList = remember(searchQuery, allLocations, activeFilters) {
+        allLocations.filter { location ->
+            // 1. Text Match
+            val matchesText = if (searchQuery.isBlank()) true else {
+                location.name.contains(searchQuery, ignoreCase = true) ||
+                        location.type.contains(searchQuery, ignoreCase = true)
             }
+
+            // 2. Category Match
+            val category = classifySearchLocation(location.type, location.name)
+            val matchesCategory = activeFilters.contains(category)
+
+            matchesText && matchesCategory
         }
     }
 
@@ -155,10 +171,24 @@ fun SearchScreen(
                 },
                 singleLine = true
             )
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            // Filter Button
+            IconButton(
+                onClick = { showFilterDialog = true },
+                colors = IconButtonDefaults.iconButtonColors(
+                    containerColor = if (activeFilters.size < SearchFilterCategory.values().size) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = if (activeFilters.size < SearchFilterCategory.values().size) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            ) {
+                Icon(Icons.Default.FilterList, "Filter")
+            }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        // 2. Content Area
         when {
             loading -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -174,6 +204,17 @@ fun SearchScreen(
                 Spacer(modifier = Modifier.height(12.dp))
                 Button(onClick = { loadRooms() }) {
                     Text("Try again")
+                }
+            }
+
+            filteredList.isEmpty() -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                    Text(
+                        text = "No results found.\nCheck your spelling or filters.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.padding(top = 32.dp)
+                    )
                 }
             }
 
@@ -199,6 +240,97 @@ fun SearchScreen(
                             )
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                }
+            }
+        }
+
+        // 3. Filter Dialog Popup
+        if (showFilterDialog) {
+            SearchFilterDialog(
+                currentFilters = activeFilters,
+                onApply = {
+                    activeFilters = it
+                    showFilterDialog = false
+                },
+                onDismiss = { showFilterDialog = false }
+            )
+        }
+    }
+}
+
+// --- HELPER: Classify Location ---
+private fun classifySearchLocation(type: String, name: String): SearchFilterCategory {
+    val t = type.lowercase()
+    val n = name.lowercase()
+    return when {
+        t == "exit" || "exit" in n -> SearchFilterCategory.EXITS
+        t == "restroom" || "toilet" in n || "wc" in n -> SearchFilterCategory.TOILETS
+        t == "food" || "cafe" in n || "dining" in n -> SearchFilterCategory.CAFE
+        n.contains("hallway") || n.contains("corridor") -> SearchFilterCategory.HALLWAY
+        n.contains("staff") -> SearchFilterCategory.STAFF
+        else -> SearchFilterCategory.ROOMS
+    }
+}
+
+// --- FILTER DIALOG UI ---
+@Composable
+private fun SearchFilterDialog(
+    currentFilters: Set<SearchFilterCategory>,
+    onApply: (Set<SearchFilterCategory>) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val tempFilters = remember { mutableStateListOf(*currentFilters.toTypedArray()) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            modifier = Modifier.padding(16.dp)
+        ) {
+            Column(modifier = Modifier.padding(20.dp)) {
+                Text(
+                    "Filter Search Results",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+
+                SearchFilterCategory.values().forEach { category ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                if (tempFilters.contains(category)) tempFilters.remove(category)
+                                else tempFilters.add(category)
+                            }
+                            .padding(vertical = 8.dp)
+                    ) {
+                        Checkbox(
+                            checked = tempFilters.contains(category),
+                            onCheckedChange = { checked ->
+                                if (checked) tempFilters.add(category) else tempFilters.remove(category)
+                            },
+                            colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = category.name.lowercase().replaceFirstChar { it.uppercase() },
+                            fontSize = 16.sp
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                    TextButton(onClick = onDismiss) {
+                        Text("Cancel", color = MaterialTheme.colorScheme.outline)
+                    }
+                    Button(onClick = { onApply(tempFilters.toSet()) }) {
+                        Text("Apply Filters")
                     }
                 }
             }
