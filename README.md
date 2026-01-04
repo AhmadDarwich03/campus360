@@ -111,17 +111,17 @@ Core “data objects” used across the app (examples):
 
 This is a simplified overview of the project user stories used during planning.
 
-| ID  | As a…         | I want to…                                  | So that…                       | Status             |
-| --- | ------------- | ------------------------------------------- | ------------------------------ |--------------------|
-| US1 | User          | Search for a room by name/number            | I don’t get lost               | ✅ Implemented      |
-| US2 | User          | Filter locations by type                    | I can quickly find what I need | ✅ Implemented      |
-| US3 | User          | Get visual navigation instructions (arrows) | I know the direction clearly   | ✅ Implemented      |
-| US4 | User          | Explore POIs (library, café, etc.)          | I can find campus services     | ✅ Implemented      |
-| US5 | New student   | Do a “Getting Started” campus tour          | I learn key places fast        | ✅ Implemented       |
-| US6 | User          | Save favorites                              | I can access locations quickly | ✅ Implemented      |
-| US7 | Staff         | See room availability                       | I can find a free meeting room | ✅ Implemented         |
-| US8 | User          | Toggle Dark Mode                            | It’s comfortable at night      | ✅ Implemented      |
-| US9 | Intl. student | Switch language                             | I understand the UI better     | 🟡 Not Implemented |
+| ID  | As a…         | I want to…                                  | So that…                       | Status         |
+| --- | ------------- | ------------------------------------------- | ------------------------------ |----------------|
+| US1 | User          | Search for a room by name/number            | I don’t get lost               | ✅ Implemented  |
+| US2 | User          | Filter locations by type                    | I can quickly find what I need | ✅ Implemented  |
+| US3 | User          | Get visual navigation instructions (arrows) | I know the direction clearly   | ✅ Implemented  |
+| US4 | User          | Explore POIs (library, café, etc.)          | I can find campus services     | ✅ Implemented  |
+| US5 | New student   | Do a “Getting Started” campus tour          | I learn key places fast        | 🟡 Not Implemented   |
+| US6 | User          | Save favorites                              | I can access locations quickly | ✅ Implemented  |
+| US7 | Staff         | See room availability                       | I can find a free meeting room | ✅ Implemented    |
+| US8 | User          | Toggle Dark Mode                            | It’s comfortable at night      | ✅ Implemented  |
+| US9 | Intl. student | Switch language                             | I understand the UI better     | ✅ Implemented |
 
 ---
 
