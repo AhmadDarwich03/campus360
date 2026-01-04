@@ -72,7 +72,7 @@ C4Context
 
 ### High-Level Design
 
-![Architecture Diagram](Diagram.jpg)
+![Architecture Diagram](Diagram.png)
 ---
 
 ## Getting Started
