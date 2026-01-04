@@ -22,7 +22,7 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.ui.text.style.TextOverflow
 import data.BookingRepository
-import data.BookingItem
+import com.example.campus360.model.BookingItem
 import data.RoomsRepository
 import java.text.SimpleDateFormat
 import java.util.Date

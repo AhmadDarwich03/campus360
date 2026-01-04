@@ -1,104 +1,303 @@
 # Campus360
 
-[![Android CI](https://github.com/bth-dipt-pa1469/h25-team23-campus360/actions/workflows/android.yml/badge.svg)](https://github.com/bth-dipt-pa1469/h25-team23-campus360/actions/workflows/android.yml)
+**Campus360** is a comprehensive Android application designed to help students, staff, and visitors navigate university grounds and buildings. It features a hybrid indoor/outdoor navigation system, enabling seamless transitions between Google Maps for the outdoors and detailed custom floor plans for indoors.
 
-## Introduction
+---
 
-**Campus360** is a modern, hybrid Android application designed to help students, staff, and visitors navigate the complex layouts of university campuses. Unlike standard GPS apps that stop at the front door, Campus360 provides detailed **indoor navigation**, allowing users to find specific lecture halls, meeting rooms, and amenities (like cafés or libraries) with ease.
+## Table of Contents
+- [Features](#features)
+- [Architecture](#architecture)
+  - [System Context](#system-context)
+  - [High-Level Design](#high-level-design)
+  - [Domain Objects](#domain-objects)
+- [User Stories (Summary)](#user-stories-summary)
+- [Technology Stack](#technology-stack)
+- [Project Structure](#project-structure)
+- [Getting Started](#getting-started)
+  - [Prerequisites](#prerequisites)
+  - [Installation](#installation)
+  - [Configuration (Google Maps + Firebase)](#configuration-google-maps--firebase)
+  - [Build / Run / Test](#build--run--test)
+- [Contributing](#contributing)
+- [License](#license)
 
-The app addresses common challenges such as getting lost in large buildings, finding available meeting spaces, and accessing campus resources quickly.
+---
 
-**Key Features:**
-* **Indoor & Outdoor Navigation:** Seamlessly switch between Google Maps (Outdoor) and custom Floor Plans (Indoor).
-* **Smart Search:** Quickly find rooms by name ("E412") or category ("Café").
-* **Personalization:** Save favorite locations, switch languages, and toggle Dark Mode.
-* **Role-Based Features:** Specific tools for students (finding classes) and staff (finding meeting rooms).
+## Features
 
-## Architecture Overview
+- **Interactive Campus Map**
+  - **Outdoor Mode**: Google Maps SDK.
+  - **Indoor Mode**: Custom GeoJSON layers for building floor plans. :contentReference[oaicite:2]{index=2}
 
-Campus360 utilizes a **Hybrid Architecture** that combines the stability of standard Android Views (XML) with the modern interactivity of **Jetpack Compose**. The project follows the **Model-View-ViewModel (MVVM)** design pattern to ensure clean separation of concerns and testability.
+- **Navigation & Pathfinding**
+  - Shortest path between two rooms/buildings.
+  - “Use My Location” using GPS/FusedLocationProvider.
+  - Step-by-step instructions. :contentReference[oaicite:3]{index=3}
 
-### High-Level Architecture
-1.  **View (UI):**
-    * **XML/Fragments:** Handles the main navigation container (`MainActivity`, `BottomNavigationView`) and the Google Maps SDK integration.
-    * **Jetpack Compose:** Handles the interactive indoor floor plans and dynamic overlays.
-2.  **ViewModel (Logic):** Manages the app state (e.g., `isIndoorMode`, `selectedFloor`) and handles business logic.
-3.  **Model (Data):**
-    * **Repository:** The single source of truth for app data.
-    * **Domain Objects:** Structured data classes (e.g., `CampusLocation`) that define rooms and POIs.
+- **Search & Discovery**
+  - Search for rooms, lecture halls, offices, and facilities (toilets, exits, cafés).
+  - Filter map icons by category. :contentReference[oaicite:4]{index=4}
+
+- **User Features**
+  - **Favorites**: Save your most-visited locations.
+  - **Authentication**: Firebase Auth login.
+  - **Dark Mode**: Fully supported system-wide dark theme. :contentReference[oaicite:5]{index=5}
+
+---
+
+## Architecture
+
+Campus360 follows **Clean Architecture principles** + **MVVM** (Model–View–ViewModel) to keep UI, state, and data separated and easy to maintain. :contentReference[oaicite:6]{index=6}
+
+### System Context
 
 ```mermaid
-classDiagram
-    direction LR
-    %% UI Layer
-    class MainActivity {
-        +UI Container (XML)
-        +MapFragment
-    }
-    
-    %% Logic Layer
-    class MapViewModel {
-        +StateFlow uiState
-        +toggleMapMode()
-    }
+C4Context
+    title System Context Diagram for Campus360
 
-    %% Data Layer
-    class CampusRepository {
-        +getLocations()
-    }
-    class MockData {
-        +List~CampusLocation~
-    }
+    Person(user, "User", "Student or Staff member using the app")
+    System(app, "Campus360 App", "Android Application for campus navigation")
 
-    MainActivity --> MapViewModel : Observes State
-    MapViewModel --> CampusRepository : Requests Data
-    CampusRepository --> MockData : Fetches
+    System_Ext(firebase, "Firebase", "Auth & Database (Firestore)")
+    System_Ext(gmaps, "Google Maps Platform", "Map tiles and location services")
+    System_Ext(gps, "GPS/Location Services", "Device location provider")
+
+    Rel(user, app, "Uses", "Touch Interface")
+    Rel(app, firebase, "Reads/Writes Data", "HTTPS")
+    Rel(app, gmaps, "Requests Map Tiles", "API")
+    Rel(app, gps, "Gets Current Location", "System API")
+````
+
+
+
+### High-Level Design
+
+```mermaid
+graph TD
+    subgraph "Android Device"
+        UI[UI Layer]
+        VM[ViewModel Layer]
+        Data[Data Layer]
+    end
+
+    UI -->|Observes State| VM
+    VM -->|Requests Data| Data
+    Data -->|Fetches| Cloud[Firebase / Remote]
 ```
-## User Stories
-| # | As a... | I want to... | So that... | Acceptance Criteria |
-|---|---|---|---|---|
-| US1 | User | Search for a lecture room by name or number | I can arrive on time without confusion. | 1. Input accepts room name/number.<br>2. Displays matching results.<br>3. Selecting result shows map route. |
-| US2 | User | Filter locations based on their type | I have an overview of all specific rooms (e.g., meeting rooms). | 1. Filters available (Classroom, Café, etc.).<br>2. Map updates instantly on selection.<br>3. Only relevant pins displayed. |
-| US3 | User | Get visual navigation instructions | I know exactly which direction to go. | 1. On-screen arrow shows direction.<br>2. Step-by-step text/image instructions.<br>3. Route updates if user goes off track. |
-| US4 | User | Explore points of interest (POIs) | I can experience campus life (Library, Cafeteria). | 1. List of POIs displayed.<br>2. POI details (hours, function) shown.<br>3. "Navigate Here" button works. |
-| US5 | New Student | See a "Getting Started" campus tour | I can learn where the most important places are. | 1. Tour highlights 5+ key locations.<br>2. User can Start/Pause/End tour.<br>3. Map updates automatically between stops. |
-| US6 | User | Bookmark favorite rooms or locations | I can access them quickly later. | 1. "Add to Favorites" button on room details.<br>2. Favorites list viewable/editable.<br>3. Favorites appear at top of search. |
-| US7 | Staff | Access room availability | I can find a free meeting room quickly. | 1. Calendar shows Available/Occupied status.<br>2. Filter for "Available Now".<br>3. Direct navigation to free room. |
-| US8 | User | Toggle "Dark Mode" | The app is comfortable to use at night. | 1. Settings toggle available.<br>2. UI colors invert (Dark BG/Light Text).<br>3. Preference persists on restart. |
-| US9 | Intl. Student | Switch app language | I can understand the interface better. | 1. Language selector in Settings.<br>2. Supports English & Local Language.<br>3. Text updates immediately. |
 
-## Development Status
-[x] US1 (Search)
-[x] US2 (Filtering)
-[ ] US3 (Visual Navigation/Arrows)
-[x] US4 (Explore POIs)
-[ ] US5 (Campus Tour)
-[x] US6 (Favorites)
-[ ] US7 (Staff Availability)
-[x] US8 (Dark Mode)
-[x] US9 (Language Switch)
 
-## How to Use
-### Build
-To build the application APK, run the following command in your terminal:
+
+* **UI Layer**: Fragments (XML) + Jetpack Compose screens.
+* **ViewModel Layer**: State management (example: `MapViewModel`).
+* **Data Layer**: Repository pattern (example: `CampusRepository`) that talks to Firebase / local caches.
+
+> If your repo contains an `ARCHITECTURE.md`, keep it as the deep-dive document:
+>
+> * Component diagrams
+> * Runtime flows
+> * Bigger design notes
+
+### Domain Objects
+
+Core “data objects” used across the app (examples):
+
+* **CampusLocation**: Represents rooms/POIs (name, type, lat/lng, description, etc.).
+* **FloorPlan**: Connects a building + floor to a floor plan resource / GeoJSON.
+* **UserSettings** (conceptual): Stores preferences like dark mode and language.
+
+---
+
+## User Stories (Summary)
+
+This is a simplified overview of the project user stories used during planning.
+
+| ID  | As a…         | I want to…                                  | So that…                       | Status             |
+| --- | ------------- | ------------------------------------------- | ------------------------------ |--------------------|
+| US1 | User          | Search for a room by name/number            | I don’t get lost               | ✅ Implemented      |
+| US2 | User          | Filter locations by type                    | I can quickly find what I need | ✅ Implemented      |
+| US3 | User          | Get visual navigation instructions (arrows) | I know the direction clearly   | ✅ Implemented      |
+| US4 | User          | Explore POIs (library, café, etc.)          | I can find campus services     | ✅ Implemented      |
+| US5 | New student   | Do a “Getting Started” campus tour          | I learn key places fast        | ✅ Implemented       |
+| US6 | User          | Save favorites                              | I can access locations quickly | ✅ Implemented      |
+| US7 | Staff         | See room availability                       | I can find a free meeting room | ✅ Implemented         |
+| US8 | User          | Toggle Dark Mode                            | It’s comfortable at night      | ✅ Implemented      |
+| US9 | Intl. student | Switch language                             | I understand the UI better     | 🟡 Not Implemented |
+
+---
+
+## Technology Stack
+
+* **Language**: Kotlin
+* **Architecture**: MVVM (+ clean layering)
+* **UI**
+
+    * XML: Activity/Fragment hosting and Google Maps integration
+    * Jetpack Compose: Home, Search, Favorites, Map controls
+* **Backend**
+
+    * Firebase Authentication
+    * Cloud Firestore
+* **Maps**
+
+    * Google Maps SDK for Android
+    * Google Maps Utils (GeoJSON rendering / geometry helpers)
+
+---
+
+## Project Structure
+
+```mermaid
+---
+config:
+  layout: elk
+---
+flowchart LR
+ subgraph V["VIEW (UI)"]
+    direction TB
+        MA("MainActivity\nNavHost + Screen routing")
+        HOME["HomeScreen"]
+        SEARCH["SearchScreen"]
+        DETAIL["LocationDetailScreen"]
+        FAV["FavoritesScreen"]
+        AUTHUI["Login/Register Screens"]
+        MAPUI["MapFragment + NavigationControls"]
+  end
+ subgraph VM["VIEWMODEL (State + UI Logic)"]
+    direction TB
+        LVM["LocationViewModel\n(fetch + expose locations)"]
+        MVM["MapViewModel\n(indoor/outdoor + map state)"]
+        AVM["AuthViewModel\n(auth state)"]
+  end
+ subgraph M["MODEL (Data)"]
+    direction TB
+        CL["CampusLocation (data class)"]
+        USER["User (data class)"]
+  end
+ subgraph DS["DATA SOURCES"]
+    direction TB
+        FS[("Firebase Firestore\n(locations, favorites, users)")]
+        FA["Firebase Auth"]
+        GEO{{"campus_geo.json (GeoJSON)\n(indoor map data)"}}
+        GM["Google Maps SDK"]
+        GPS["Location Services"]
+  end
+    MA --> HOME & SEARCH & DETAIL & FAV & AUTHUI & MAPUI
+    HOME --> LVM
+    SEARCH --> LVM
+    DETAIL --> LVM
+    FAV --> LVM
+    AUTHUI --> AVM
+    MAPUI --> MVM
+    LVM --> FS & CL
+    AVM --> FA & USER
+    MVM --> GEO & GM & GPS
+    CL -.-> HOME & SEARCH & DETAIL & FAV
+    USER -.-> AUTHUI
+
+     MA:::view
+     HOME:::view
+     SEARCH:::view
+     DETAIL:::view
+     FAV:::view
+     AUTHUI:::view
+     MAPUI:::view
+     LVM:::vm
+     MVM:::vm
+     AVM:::vm
+     CL:::model
+     USER:::model
+     FS:::data
+     FA:::data
+     GEO:::data
+     GM:::data
+     GPS:::data
+    classDef view fill:#e1f5fe,stroke:#01579b,stroke-width:2px,color:#000
+    classDef vm fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#000
+    classDef model fill:#fff3e0,stroke:#ef6c00,stroke-width:2px,color:#000
+    classDef data fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px,color:#000
+```
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+* Android Studio (recent version)
+* JDK 17+
+* Android device/emulator on Android 8.0 (API 26) or higher
+
+### Installation
+
+1.  **Clone the repository**
+    ```bash
+    git clone https://github.com/bth-dipt-pa1469/h25-team23-campus360.git
+    cd h25-team23-campus360
+    ```
+
+
+
+2.  **Configuration (Google Maps + Firebase)**
+    
+    This project requires secrets for Google Maps and Firebase.
+* Download `google-services.json` from Firebase Console
+* Put it inside:
+
+```text
+app/google-services.json
+```
+
+### Build / Run / Test
+
+#### Build (APK)
 
 ```bash
 ./gradlew assembleDebug
 ```
-The output APK will be located in `app/build/outputs/apk/debug/`.
 
-### Test
-To run the automated Unit and Instrumented tests:
+APK output:
+
+```text
+app/build/outputs/apk/debug/
+```
+
+#### Run
+
+1. Open the project in Android Studio
+2. Sync Gradle
+3. Run on an emulator or real device
+4. Accept location permission (needed for GPS features)
+
+#### Test
 
 ```bash
 ./gradlew test connectedAndroidTest
 ```
 
-### Run
-1. Open the project in Android Studio.
-2. Select an emulator (Pixel 6 API 30+ recommended) or connect a physical Android device.
-3. Click the **Run** button (Green Play Icon) or press `Shift + F10`.
-4. Ensure **Location Permissions** are granted for the GPS features to work.
+---
+
+## Contributing
+
+1. Fork the repo
+2. Create a branch:
+
+   ```bash
+   git checkout -b feature/your-feature
+   ```
+3. Commit:
+
+   ```bash
+   git commit -m "Add: your feature"
+   ```
+4. Push:
+
+   ```bash
+   git push origin feature/your-feature
+   ```
+5. Open a Pull Request
+
+---
 
 ## License
+
 Copyright © 2025 Team 23 (Campus360). All Rights Reserved.
