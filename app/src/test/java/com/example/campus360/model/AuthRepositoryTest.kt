@@ -3,38 +3,53 @@ package com.example.campus360.model
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import model.AuthRepository
-import org.junit.Assert
+import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Test
-import org.mockito.Mockito
+import org.mockito.Mock
+import org.mockito.Mockito.*
+import org.mockito.MockitoAnnotations
 
 class AuthRepositoryTest {
 
+    @Mock
+    private lateinit var mockAuth: FirebaseAuth
+
+    @Mock
+    private lateinit var mockUser: FirebaseUser
+
+    private lateinit var repository: AuthRepository
+
+    @Before
+    fun setup() {
+        MockitoAnnotations.openMocks(this)
+
+        repository = AuthRepository(mockAuth)
+    }
+
     @Test
     fun signOut_callsAuthSignOut() {
-        // Create a mock FirebaseAuth
-        val mockAuth = Mockito.mock(FirebaseAuth::class.java)
-
-        // Inject it into the repository
-        val repository = AuthRepository(mockAuth)
-
         // Perform action
         repository.signOut()
 
-        // Verify the interaction
-        Mockito.verify(mockAuth).signOut()
+        verify(mockAuth).signOut()
     }
 
     @Test
     fun currentUser_returnsAuthCurrentUser() {
-        val mockAuth = Mockito.mock(FirebaseAuth::class.java)
-        val mockUser = Mockito.mock(FirebaseUser::class.java)
+        `when`(mockAuth.currentUser).thenReturn(mockUser)
 
-        // Stub the method
-        Mockito.`when`(mockAuth.currentUser).thenReturn(mockUser)
+        val result = repository.currentUser
 
-        val repository = AuthRepository(mockAuth)
-
-        Assert.assertEquals(mockUser, repository.currentUser)
+        assertEquals(mockUser, result)
     }
 
+    @Test
+    fun currentUser_returnsNull_whenNotLoggedIn() {
+        `when`(mockAuth.currentUser).thenReturn(null)
+
+        val result = repository.currentUser
+
+        assertEquals(null, result)
+    }
 }

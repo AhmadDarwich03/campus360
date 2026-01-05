@@ -7,12 +7,8 @@ import com.google.maps.android.data.geojson.GeoJsonLineString
 import java.util.PriorityQueue
 
 class NavigationGraph {
-    // Stores the graph: Node -> List of Neighbors
     private val adjacencyList = mutableMapOf<LatLng, MutableList<LatLng>>()
 
-    // FIX 1: Increased snapping tolerance.
-    // If you drew two lines that end within 5 meters of each other,
-    // the app will treat them as connected.
     private val SNAP_TOLERANCE_METERS = 5.0
 
     /**
@@ -22,12 +18,10 @@ class NavigationGraph {
         adjacencyList.clear()
 
         for (feature in layer.features) {
-            // We only care about the LineStrings (The Paths you drew)
             if (feature.geometry is GeoJsonLineString) {
                 val lineString = feature.geometry as GeoJsonLineString
                 val coordinates = lineString.coordinates
 
-                // Connect every point in the line to the next one
                 for (i in 0 until coordinates.size - 1) {
                     val p1 = coordinates[i]
                     val p2 = coordinates[i + 1]
@@ -38,14 +32,12 @@ class NavigationGraph {
     }
 
     private fun addEdge(a: LatLng, b: LatLng) {
-        // This function automatically merges points that are close together
         val nodeA = getOrAddNode(a)
         val nodeB = getOrAddNode(b)
 
         adjacencyList.putIfAbsent(nodeA, mutableListOf())
         adjacencyList.putIfAbsent(nodeB, mutableListOf())
 
-        // Prevent duplicates
         if (adjacencyList[nodeA]?.contains(nodeB) == false) {
             adjacencyList[nodeA]?.add(nodeB)
         }
@@ -55,7 +47,6 @@ class NavigationGraph {
     }
 
     private fun getOrAddNode(rawPoint: LatLng): LatLng {
-        // Check if a similar node already exists within SNAP_TOLERANCE
         for (existingNode in adjacencyList.keys) {
             if (SphericalUtil.computeDistanceBetween(rawPoint, existingNode) < SNAP_TOLERANCE_METERS) {
                 return existingNode
@@ -76,8 +67,6 @@ class NavigationGraph {
             }
         }
 
-        // FIX 2: Increased Search Radius to 25 meters.
-        // Even if you click the center of a huge room, it will find the door.
         return if (minDistance < 25.0) closestNode else null
     }
 
@@ -112,11 +101,9 @@ class NavigationGraph {
             }
         }
 
-        // Reconstruct Path
         val path = mutableListOf<LatLng>()
         var curr: LatLng? = endNode
 
-        // If we never reached the endNode, return empty (Path Not Found)
         if (!previousNodes.containsKey(endNode) && startNode != endNode) {
             return emptyList()
         }

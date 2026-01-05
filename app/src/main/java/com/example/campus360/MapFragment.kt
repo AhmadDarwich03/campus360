@@ -128,7 +128,7 @@ class MapFragment : Fragment(), OnMapReadyCallback {
 
         indoorMapContainer?.setContent {
             NavigationControls(
-                isIndoor = isIndoor, // Pass the state!
+                isIndoor = isIndoor,
                 startText = startButtonText.value,
                 endText = endButtonText.value,
                 currentInstruction = currentInstructionText.value,
@@ -246,13 +246,18 @@ class MapFragment : Fragment(), OnMapReadyCallback {
     private fun checkAndDrawPath() {
         if (startLocation != null && endLocation != null) {
             val pathPoints = navigationGraph.findShortestPath(startLocation!!, endLocation!!)
+
             if (pathPoints.isNotEmpty()) {
                 drawPath(pathPoints)
-                val instructions = RouteUtils.generateInstructions(pathPoints)
+
+                val instructions = RouteUtils.generateInstructions(requireContext(), pathPoints)
+
                 currentInstructionText.value = if (instructions.size > 1) instructions[1].text else "Follow path"
                 isNavigatingState.value = true
                 isMenuMinimized.value = true
-            } else Toast.makeText(context, "No path found.", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(context, "No path found.", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 

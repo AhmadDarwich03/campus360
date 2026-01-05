@@ -15,7 +15,6 @@ class MapViewModelTest {
 
     @Test
     fun initialState_isCorrect() {
-        // Setup mock data for the repository
         val mockData = listOf(
             CampusLocation(1, "Test Room", "Room", "Desc", false, 0.0, 0.0)
         )
@@ -23,12 +22,10 @@ class MapViewModelTest {
 
         val viewModel = MapViewModel()
         
-        // Check locations loaded
         Assert.assertNotNull(viewModel.locations.value)
         Assert.assertFalse(viewModel.locations.value!!.isEmpty())
         Assert.assertEquals(1, viewModel.locations.value!!.size)
 
-        // Check defaults
         Assert.assertEquals(false, viewModel.isIndoorMode.value)
         Assert.assertEquals(1, viewModel.selectedFloor.value)
     }

@@ -1,6 +1,9 @@
 package com.example.campus360.model
 
-import org.junit.Assert
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CampusLocationTest {
@@ -16,9 +19,9 @@ class CampusLocationTest {
             longitude = 0.0
         )
 
-        Assert.assertFalse(loc.isFavorite)
-        Assert.assertEquals(0.0, loc.latitude, 0.0)
-        Assert.assertEquals(0.0, loc.longitude, 0.0)
+        assertFalse("isFavorite should be false by default", loc.isFavorite)
+        assertEquals(0.0, loc.latitude, 0.0)
+        assertEquals(0.0, loc.longitude, 0.0)
     }
 
     @Test
@@ -32,8 +35,8 @@ class CampusLocationTest {
             longitude = 15.59
         )
 
-        Assert.assertEquals(56.18, loc.latitude, 0.0001)
-        Assert.assertEquals(15.59, loc.longitude, 0.0001)
+        assertEquals(56.18, loc.latitude, 0.0001)
+        assertEquals(15.59, loc.longitude, 0.0001)
     }
 
     @Test
@@ -42,17 +45,18 @@ class CampusLocationTest {
         val loc2 = CampusLocation(1, "A", "Type", "Desc", false, 1.0, 1.0)
         val loc3 = CampusLocation(2, "B", "Type", "Desc", false, 1.0, 1.0)
 
-        Assert.assertEquals(loc1, loc2)
-        Assert.assertNotEquals(loc1, loc3)
+        assertEquals("Same data should be equal", loc1, loc2)
+        assertNotEquals("Different IDs should not be equal", loc1, loc3)
     }
 
     @Test
     fun copy_modifiesFields() {
         val loc1 = CampusLocation(1, "A", "Type", "Desc", false, 1.0, 1.0)
+
         val loc2 = loc1.copy(isFavorite = true)
 
-        Assert.assertTrue(loc2.isFavorite)
-        Assert.assertFalse(loc1.isFavorite) // Original should be unchanged
-        Assert.assertEquals(loc1.id, loc2.id)
+        assertTrue("Copy should have new value", loc2.isFavorite)
+        assertFalse("Original should be unchanged", loc1.isFavorite)
+        assertEquals("ID should remain the same", loc1.id, loc2.id)
     }
 }

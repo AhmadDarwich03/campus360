@@ -67,7 +67,7 @@ class AuthViewModelTest {
         val error = viewModel.signIn("test@example.com", "password")
 
         Mockito.verify(mockRepo).signIn("test@example.com", "password")
-        Assert.assertNull(error) // Success returns null error message
+        Assert.assertNull(error)
     }
 
     @Test

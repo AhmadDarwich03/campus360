@@ -21,7 +21,6 @@ data class MyBookingsUiState(
     val message: String? = null
 )
 
-// CHANGE: Inherit from AndroidViewModel to access strings
 class MyBookingsViewModel(application: Application) : AndroidViewModel(application) {
 
     private val bookingRepo = BookingRepository()
@@ -30,7 +29,6 @@ class MyBookingsViewModel(application: Application) : AndroidViewModel(applicati
     private val _uiState = MutableStateFlow(MyBookingsUiState())
     val uiState: StateFlow<MyBookingsUiState> = _uiState.asStateFlow()
 
-    // Helper to get translated strings
     private fun getString(resId: Int): String {
         return getApplication<Application>().getString(resId)
     }
@@ -57,7 +55,6 @@ class MyBookingsViewModel(application: Application) : AndroidViewModel(applicati
             try {
                 bookingRepo.deleteBooking(bookingId)
 
-                // CHANGE: Use the translated string
                 val msg = getString(R.string.booking_cancelled)
                 _uiState.update { it.copy(message = msg) }
 

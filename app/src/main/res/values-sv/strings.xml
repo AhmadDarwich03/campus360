@@ -117,4 +117,17 @@
     <string name="nav_settings">Inställningar</string>
 
     <string name="changing_language">Byter språk...</string>
+
+    <string name="settings_appearance">Utseende</string>
+    <string name="settings_dark_mode">Mörkt läge</string>
+    <string name="settings_language">Språk</string>
+    <string name="lang_english">Engelska</string>
+    <string name="lang_swedish">Svenska</string>
+
+    <string name="nav_instruction_start">Starta navigering</string>
+    <string name="nav_instruction_straight">Gå rakt fram i</string>
+    <string name="nav_instruction_left">Sväng vänster</string>
+    <string name="nav_instruction_right">Sväng höger</string>
+    <string name="nav_instruction_arrive">till destinationen</string>
+    <string name="nav_instruction_walk">Gå</string>
 </resources>

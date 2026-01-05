@@ -24,10 +24,9 @@ import androidx.compose.ui.window.Dialog
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
-import androidx.compose.ui.res.stringResource // IMPORTED
-import com.example.campus360.R          // IMPORTED
+import androidx.compose.ui.res.stringResource
+import com.example.campus360.R
 
-// --- Local Data Models ---
 private data class SearchLocation(
     val id: Int,
     val name: String,
@@ -35,7 +34,6 @@ private data class SearchLocation(
     val description: String
 )
 
-// --- Filter Definitions ---
 private enum class SearchFilterCategory { ROOMS, EXITS, TOILETS, CAFE, DINING, HALLWAY, STAFF }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,10 +48,8 @@ fun SearchScreen(
     var searchQuery by remember { mutableStateOf("") }
     var showFilterDialog by remember { mutableStateOf(false) }
 
-    // Default: All filters active
     var activeFilters by remember { mutableStateOf(SearchFilterCategory.values().toSet()) }
 
-    // Firestore data state
     var loading by remember { mutableStateOf(true) }
     var errorText by remember { mutableStateOf<String?>(null) }
     var allLocations by remember { mutableStateOf<List<SearchLocation>>(emptyList()) }
@@ -84,7 +80,6 @@ fun SearchScreen(
                     )
                 }
             } catch (e: Exception) {
-                // Keep generic error or use string resource if you added one for "Load failed"
                 errorText = e.message ?: "Failed to load rooms."
                 allLocations = emptyList()
             } finally {
@@ -97,16 +92,13 @@ fun SearchScreen(
         loadRooms()
     }
 
-    // --- FILTER LOGIC ---
     val filteredList = remember(searchQuery, allLocations, activeFilters) {
         allLocations.filter { location ->
-            // 1. Text Match
             val matchesText = if (searchQuery.isBlank()) true else {
                 location.name.contains(searchQuery, ignoreCase = true) ||
                         location.type.contains(searchQuery, ignoreCase = true)
             }
 
-            // 2. Category Match
             val category = classifySearchLocation(location.type, location.name)
             val matchesCategory = activeFilters.contains(category)
 
@@ -120,16 +112,13 @@ fun SearchScreen(
             .background(MaterialTheme.colorScheme.background)
             .padding(16.dp)
     ) {
-        // 1. Search Bar Row
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth()
         ) {
-            // Back Button
             IconButton(onClick = onNavigateBack) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    // FIX: stringResource
                     contentDescription = stringResource(R.string.cd_back),
                     tint = MaterialTheme.colorScheme.onBackground
                 )
@@ -137,12 +126,10 @@ fun SearchScreen(
 
             Spacer(modifier = Modifier.width(8.dp))
 
-            // Text Input Field
             TextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 placeholder = {
-                    // FIX: stringResource
                     Text(stringResource(R.string.search_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 },
                 modifier = Modifier
@@ -168,7 +155,6 @@ fun SearchScreen(
                         IconButton(onClick = { searchQuery = "" }) {
                             Icon(
                                 Icons.Default.Close,
-                                // FIX: stringResource
                                 contentDescription = stringResource(R.string.cd_clear_search),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -180,7 +166,6 @@ fun SearchScreen(
 
             Spacer(modifier = Modifier.width(8.dp))
 
-            // Filter Button
             IconButton(
                 onClick = { showFilterDialog = true },
                 colors = IconButtonDefaults.iconButtonColors(
@@ -188,14 +173,12 @@ fun SearchScreen(
                     contentColor = if (activeFilters.size < SearchFilterCategory.values().size) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             ) {
-                // FIX: stringResource
                 Icon(Icons.Default.FilterList, stringResource(R.string.cd_filter))
             }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // 2. Content Area
         when {
             loading -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -205,13 +188,11 @@ fun SearchScreen(
 
             errorText != null -> {
                 Text(
-                    // FIX: stringResource reuse generic error
                     text = errorText ?: stringResource(R.string.error_generic),
                     color = MaterialTheme.colorScheme.error
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Button(onClick = { loadRooms() }) {
-                    // FIX: stringResource reuse try again
                     Text(stringResource(R.string.btn_try_again))
                 }
             }
@@ -219,7 +200,6 @@ fun SearchScreen(
             filteredList.isEmpty() -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                     Text(
-                        // FIX: stringResource
                         text = stringResource(R.string.no_results),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -255,7 +235,6 @@ fun SearchScreen(
             }
         }
 
-        // 3. Filter Dialog Popup
         if (showFilterDialog) {
             SearchFilterDialog(
                 currentFilters = activeFilters,
@@ -269,7 +248,6 @@ fun SearchScreen(
     }
 }
 
-// --- HELPER: Classify Location ---
 private fun classifySearchLocation(type: String, name: String): SearchFilterCategory {
     val t = type.lowercase()
     val n = name.lowercase()
@@ -283,7 +261,6 @@ private fun classifySearchLocation(type: String, name: String): SearchFilterCate
     }
 }
 
-// Helper to get string ID for enum
 private fun getFilterLabel(category: SearchFilterCategory): Int {
     return when(category) {
         SearchFilterCategory.ROOMS -> R.string.cat_rooms
@@ -296,7 +273,6 @@ private fun getFilterLabel(category: SearchFilterCategory): Int {
     }
 }
 
-// --- FILTER DIALOG UI ---
 @Composable
 private fun SearchFilterDialog(
     currentFilters: Set<SearchFilterCategory>,
@@ -313,7 +289,6 @@ private fun SearchFilterDialog(
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Text(
-                    // FIX: stringResource
                     text = stringResource(R.string.filter_title),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
@@ -341,7 +316,6 @@ private fun SearchFilterDialog(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            // FIX: Translate enum dynamically
                             text = stringResource(getFilterLabel(category)),
                             fontSize = 16.sp
                         )
@@ -352,11 +326,9 @@ private fun SearchFilterDialog(
 
                 Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                     TextButton(onClick = onDismiss) {
-                        // FIX: stringResource reuse cancel
                         Text(stringResource(R.string.btn_cancel), color = MaterialTheme.colorScheme.outline)
                     }
                     Button(onClick = { onApply(tempFilters.toSet()) }) {
-                        // FIX: stringResource
                         Text(stringResource(R.string.btn_apply_filters))
                     }
                 }

@@ -5,11 +5,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext // IMPORTED
-import androidx.compose.ui.res.stringResource   // IMPORTED
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import com.example.campus360.R                // IMPORTED
+import com.example.campus360.R
 import com.example.campus360.ui.AuthViewModel
 import kotlinx.coroutines.launch
 
@@ -24,7 +24,7 @@ fun LoginScreen(
 
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val context = LocalContext.current // Need context for non-UI strings
+    val context = LocalContext.current
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -37,14 +37,12 @@ fun LoginScreen(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // FIX: stringResource
             Text(text = stringResource(R.string.login_welcome), style = MaterialTheme.typography.headlineMedium)
             Spacer(modifier = Modifier.height(32.dp))
 
             TextField(
                 value = email,
                 onValueChange = { email = it },
-                // FIX: stringResource
                 label = { Text(stringResource(R.string.label_email)) },
                 modifier = Modifier.fillMaxWidth()
             )
@@ -53,7 +51,6 @@ fun LoginScreen(
             TextField(
                 value = password,
                 onValueChange = { password = it },
-                // FIX: stringResource
                 label = { Text(stringResource(R.string.label_password)) },
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth()
@@ -69,7 +66,6 @@ fun LoginScreen(
                         if (error == null) {
                             onLoginSuccess()
                         } else {
-                            // FIX: Use context.getString for logic errors
                             val defaultError = context.getString(R.string.error_unknown)
                             snackbarHostState.showSnackbar(error ?: defaultError)
                         }
@@ -78,7 +74,6 @@ fun LoginScreen(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !isLoading
             ) {
-                // FIX: stringResource
                 Text(stringResource(R.string.btn_sign_in))
             }
             Spacer(modifier = Modifier.height(16.dp))
@@ -92,7 +87,6 @@ fun LoginScreen(
                         if (error == null) {
                             onLoginSuccess()
                         } else {
-                            // FIX: Use context.getString for logic errors
                             val defaultError = context.getString(R.string.error_unknown)
                             snackbarHostState.showSnackbar(error ?: defaultError)
                         }
@@ -101,7 +95,6 @@ fun LoginScreen(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !isLoading
             ) {
-                // FIX: stringResource
                 Text(stringResource(R.string.btn_create_account))
             }
 
