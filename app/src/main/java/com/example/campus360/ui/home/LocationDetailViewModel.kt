@@ -1,7 +1,9 @@
 package com.example.campus360.ui.home
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.campus360.R
 import com.example.campus360.model.RoomLocation
 import com.example.campus360.model.BookingItem
 import com.google.firebase.Timestamp
@@ -30,7 +32,8 @@ data class LocationDetailUiState(
     val isOccupied: Boolean = false
 )
 
-class LocationDetailViewModel : ViewModel() {
+// CHANGE: Inherit from AndroidViewModel to access strings
+class LocationDetailViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(LocationDetailUiState())
     val uiState: StateFlow<LocationDetailUiState> = _uiState.asStateFlow()
@@ -42,6 +45,11 @@ class LocationDetailViewModel : ViewModel() {
     init {
         // Initialize random occupancy status once
         _uiState.update { it.copy(isOccupied = Random.nextBoolean()) }
+    }
+
+    // Helper to get translated strings
+    private fun getString(resId: Int): String {
+        return getApplication<Application>().getString(resId)
     }
 
     fun loadLocation(locationId: Int) {
@@ -135,7 +143,9 @@ class LocationDetailViewModel : ViewModel() {
                     start = startTs,
                     end = endTs,
                 )
-                _uiState.update { it.copy(isBooking = false, bookingSuccessMessage = "✅ Booking confirmed!") }
+                // CHANGE: Use translated string here
+                val successMsg = getString(R.string.booking_success)
+                _uiState.update { it.copy(isBooking = false, bookingSuccessMessage = successMsg) }
                 refreshBookings()
             } catch (e: Exception) {
                 _uiState.update { it.copy(isBooking = false, bookingError = e.message) }

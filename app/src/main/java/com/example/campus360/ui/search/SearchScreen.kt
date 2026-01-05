@@ -24,6 +24,8 @@ import androidx.compose.ui.window.Dialog
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import androidx.compose.ui.res.stringResource // IMPORTED
+import com.example.campus360.R          // IMPORTED
 
 // --- Local Data Models ---
 private data class SearchLocation(
@@ -82,6 +84,7 @@ fun SearchScreen(
                     )
                 }
             } catch (e: Exception) {
+                // Keep generic error or use string resource if you added one for "Load failed"
                 errorText = e.message ?: "Failed to load rooms."
                 allLocations = emptyList()
             } finally {
@@ -126,7 +129,8 @@ fun SearchScreen(
             IconButton(onClick = onNavigateBack) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
+                    // FIX: stringResource
+                    contentDescription = stringResource(R.string.cd_back),
                     tint = MaterialTheme.colorScheme.onBackground
                 )
             }
@@ -138,7 +142,8 @@ fun SearchScreen(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 placeholder = {
-                    Text("Search rooms...", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // FIX: stringResource
+                    Text(stringResource(R.string.search_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 },
                 modifier = Modifier
                     .weight(1f)
@@ -163,7 +168,8 @@ fun SearchScreen(
                         IconButton(onClick = { searchQuery = "" }) {
                             Icon(
                                 Icons.Default.Close,
-                                null,
+                                // FIX: stringResource
+                                contentDescription = stringResource(R.string.cd_clear_search),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -182,7 +188,8 @@ fun SearchScreen(
                     contentColor = if (activeFilters.size < SearchFilterCategory.values().size) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             ) {
-                Icon(Icons.Default.FilterList, "Filter")
+                // FIX: stringResource
+                Icon(Icons.Default.FilterList, stringResource(R.string.cd_filter))
             }
         }
 
@@ -198,19 +205,22 @@ fun SearchScreen(
 
             errorText != null -> {
                 Text(
-                    text = errorText ?: "Something went wrong.",
+                    // FIX: stringResource reuse generic error
+                    text = errorText ?: stringResource(R.string.error_generic),
                     color = MaterialTheme.colorScheme.error
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Button(onClick = { loadRooms() }) {
-                    Text("Try again")
+                    // FIX: stringResource reuse try again
+                    Text(stringResource(R.string.btn_try_again))
                 }
             }
 
             filteredList.isEmpty() -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                     Text(
-                        text = "No results found.\nCheck your spelling or filters.",
+                        // FIX: stringResource
+                        text = stringResource(R.string.no_results),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         modifier = Modifier.padding(top = 32.dp)
@@ -273,6 +283,19 @@ private fun classifySearchLocation(type: String, name: String): SearchFilterCate
     }
 }
 
+// Helper to get string ID for enum
+private fun getFilterLabel(category: SearchFilterCategory): Int {
+    return when(category) {
+        SearchFilterCategory.ROOMS -> R.string.cat_rooms
+        SearchFilterCategory.EXITS -> R.string.cat_exits
+        SearchFilterCategory.TOILETS -> R.string.cat_toilets
+        SearchFilterCategory.CAFE -> R.string.cat_cafe
+        SearchFilterCategory.DINING -> R.string.cat_dining
+        SearchFilterCategory.HALLWAY -> R.string.cat_hallway
+        SearchFilterCategory.STAFF -> R.string.cat_staff
+    }
+}
+
 // --- FILTER DIALOG UI ---
 @Composable
 private fun SearchFilterDialog(
@@ -290,7 +313,8 @@ private fun SearchFilterDialog(
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Text(
-                    "Filter Search Results",
+                    // FIX: stringResource
+                    text = stringResource(R.string.filter_title),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -317,7 +341,8 @@ private fun SearchFilterDialog(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = category.name.lowercase().replaceFirstChar { it.uppercase() },
+                            // FIX: Translate enum dynamically
+                            text = stringResource(getFilterLabel(category)),
                             fontSize = 16.sp
                         )
                     }
@@ -327,10 +352,12 @@ private fun SearchFilterDialog(
 
                 Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                     TextButton(onClick = onDismiss) {
-                        Text("Cancel", color = MaterialTheme.colorScheme.outline)
+                        // FIX: stringResource reuse cancel
+                        Text(stringResource(R.string.btn_cancel), color = MaterialTheme.colorScheme.outline)
                     }
                     Button(onClick = { onApply(tempFilters.toSet()) }) {
-                        Text("Apply Filters")
+                        // FIX: stringResource
+                        Text(stringResource(R.string.btn_apply_filters))
                     }
                 }
             }

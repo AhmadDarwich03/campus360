@@ -26,6 +26,8 @@ import com.example.campus360.model.CampusLocation
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import androidx.compose.ui.res.stringResource // IMPORTED
+import com.example.campus360.R          // IMPORTED
 
 @Composable
 fun HomeScreen(
@@ -49,7 +51,8 @@ fun HomeScreen(
                 val list = CampusRepository.ensureLoaded()
                 locations = list.sortedByDescending { it.isFavorite }
             } catch (e: Exception) {
-                errorText = e.message ?: "Failed to load rooms."
+                // FIX: Use context.getString() for logic strings
+                errorText = e.message ?: context.getString(R.string.error_load_rooms)
                 locations = emptyList()
             } finally {
                 loading = false
@@ -82,13 +85,15 @@ fun HomeScreen(
             ),
             shape = RoundedCornerShape(8.dp)
         ) {
-            Text("USE MY LOCATION", fontWeight = FontWeight.Bold)
+            // FIX: stringResource
+            Text(stringResource(R.string.btn_use_my_location), fontWeight = FontWeight.Bold)
         }
 
         Spacer(modifier = Modifier.height(24.dp))
 
         Text(
-            "Popular Places",
+            // FIX: stringResource
+            text = stringResource(R.string.header_popular_places),
             fontWeight = FontWeight.Bold,
             fontSize = 18.sp,
             color = MaterialTheme.colorScheme.onBackground,
@@ -107,12 +112,14 @@ fun HomeScreen(
 
             errorText != null -> {
                 Text(
-                    text = errorText ?: "Something went wrong.",
+                    // FIX: stringResource for default error
+                    text = errorText ?: stringResource(R.string.error_generic),
                     color = MaterialTheme.colorScheme.error
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Button(onClick = { loadRooms() }) {
-                    Text("Try again")
+                    // FIX: stringResource
+                    Text(stringResource(R.string.btn_try_again))
                 }
             }
 
@@ -178,12 +185,14 @@ fun SearchTrigger(onClick: () -> Unit) {
     ) {
         Icon(
             imageVector = Icons.Default.Search,
-            contentDescription = "Search",
+            // FIX: stringResource
+            contentDescription = stringResource(R.string.cd_search),
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(modifier = Modifier.width(12.dp))
         Text(
-            text = "Search rooms or POIs...",
+            // FIX: stringResource
+            text = stringResource(R.string.search_placeholder),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 16.sp
         )
@@ -230,7 +239,8 @@ fun LocationListItem(
             IconButton(onClick = { onFavoriteToggle() }) {
                 Icon(
                     imageVector = if (isFavorite) Icons.Default.Star else Icons.Outlined.Star,
-                    contentDescription = "Favorite",
+                    // FIX: stringResource
+                    contentDescription = stringResource(R.string.cd_favorite),
                     tint = if (isFavorite) Color(0xFFFFC107) else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
