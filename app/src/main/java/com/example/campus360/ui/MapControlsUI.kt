@@ -18,19 +18,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.example.campus360.CampusRepository
 import com.example.campus360.model.CampusLocation
-import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import androidx.compose.ui.res.stringResource // IMPORTED
 import com.example.campus360.R          // IMPORTED
 
-// --- SHARED ENUM (Required for MapFragment) ---
 enum class FilterCategory { ROOMS, EXITS, TOILETS, CAFE, DINING, HALLWAY, STAFF }
 
 private val BthTeal = Color(0xFF00796B)
@@ -65,7 +65,6 @@ fun NavigationControls(
         contentAlignment = Alignment.TopCenter
     ) {
 
-        // --- 1. MAIN CARD (SETUP MODE) ---
         AnimatedVisibility(
             visible = !isMinimized && !isNavigating && activeSearchField == null,
             enter = slideInVertically { -it } + fadeIn(),
@@ -89,7 +88,8 @@ fun NavigationControls(
                             text = stringResource(R.string.nav_title),
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF1F2937)
+                            color = Color(0xFF1F2937),
+                            modifier = Modifier.testTag("MapMainCardHeader")
                         )
                         IconButton(
                             onClick = onToggleMinimize,
@@ -147,7 +147,6 @@ fun NavigationControls(
             }
         }
 
-        // --- 2. SEARCH OVERLAY ---
         AnimatedVisibility(
             visible = activeSearchField != null,
             enter = slideInVertically { it } + fadeIn(),
@@ -171,7 +170,6 @@ fun NavigationControls(
             )
         }
 
-        // --- 3. ACTIVE NAVIGATION CARD ---
         AnimatedVisibility(
             visible = isNavigating,
             enter = slideInVertically { -it } + fadeIn(),
@@ -217,7 +215,6 @@ fun NavigationControls(
             }
         }
 
-        // --- 4. MINIMIZED BUTTON ---
         AnimatedVisibility(
             visible = isMinimized && !isNavigating && activeSearchField == null,
             modifier = Modifier.align(Alignment.TopEnd)
@@ -232,8 +229,6 @@ fun NavigationControls(
             }
         }
 
-        // --- 5. FLOATING BUTTONS (TOGGLE MAP & FILTER) ---
-        // Only show these when NOT searching
         if (activeSearchField == null) {
             Box(
                 modifier = Modifier.fillMaxSize(),
@@ -246,17 +241,15 @@ fun NavigationControls(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.Bottom
                 ) {
-                    // TOGGLE INDOOR/OUTDOOR BUTTON
                     ExtendedFloatingActionButton(
                         onClick = onToggleMapMode,
                         containerColor = BthTeal,
                         contentColor = Color.White,
                         icon = { Icon(if(isIndoor) Icons.Rounded.Map else Icons.Rounded.Apartment, null) },
-                        // FIX: stringResource
-                        text = {
-                            Text(if(isIndoor) stringResource(R.string.btn_show_outdoor) else stringResource(R.string.btn_show_indoor))
-                        },
-                        modifier = Modifier.padding(start = 8.dp)
+                        text = { Text(if(isIndoor) "Show Outdoor" else "Show Indoor") },
+                        modifier = Modifier
+                            .padding(start = 8.dp)
+                            .testTag("ToggleMapModeButton")
                     )
 
                     // FILTER BUTTON
@@ -264,7 +257,9 @@ fun NavigationControls(
                         onClick = { showFilterDialog = true },
                         containerColor = BthTeal,
                         contentColor = Color.White,
-                        modifier = Modifier.padding(end = 8.dp)
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .testTag("FilterMapButton")
                     ) {
                         // FIX: stringResource
                         Icon(Icons.Rounded.FilterList, stringResource(R.string.cd_filter))
@@ -273,7 +268,6 @@ fun NavigationControls(
             }
         }
 
-        // --- 6. FILTER DIALOG ---
         if (showFilterDialog) {
             FilterOptionsDialog(
                 currentFilters = activeFilters,
@@ -287,7 +281,6 @@ fun NavigationControls(
     }
 }
 
-// --- HELPERS ---
 fun classifyLocation(type: String, name: String): FilterCategory {
     val t = type.lowercase(); val n = name.lowercase()
     return when {
@@ -300,22 +293,6 @@ fun classifyLocation(type: String, name: String): FilterCategory {
     }
 }
 
-// Helper to translate categories
-@Composable
-fun getFilterLabel(category: FilterCategory): String {
-    val resId = when(category) {
-        FilterCategory.ROOMS -> R.string.cat_rooms
-        FilterCategory.EXITS -> R.string.cat_exits
-        FilterCategory.TOILETS -> R.string.cat_toilets
-        FilterCategory.CAFE -> R.string.cat_cafe
-        FilterCategory.DINING -> R.string.cat_dining
-        FilterCategory.HALLWAY -> R.string.cat_hallway
-        FilterCategory.STAFF -> R.string.cat_staff
-    }
-    return stringResource(resId)
-}
-
-// --- SEARCH OVERLAY ---
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchOverlay(
@@ -330,42 +307,19 @@ fun SearchOverlay(
     var searchQuery by remember { mutableStateOf("") }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val db = remember { FirebaseFirestore.getInstance() }
 
     var allLocations by remember { mutableStateOf<List<CampusLocation>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
-
-    fun parseId(docId: String) = docId.removePrefix("room_").toIntOrNull() ?: -1
 
     LaunchedEffect(Unit) {
         scope.launch {
             isLoading = true
             try {
-                val snap = db.collection("rooms").get().await()
-                allLocations = snap.documents.mapNotNull { doc ->
-                    val name = doc.getString("name") ?: doc.id
-                    val type = doc.getString("type") ?: ""
-                    val description = doc.getString("description") ?: ""
-                    val isFav = doc.getBoolean("isFavorite") ?: false
-                    val lat = doc.getDouble("latitude") ?: 0.0
-                    val lng = doc.getDouble("longitude") ?: 0.0
-                    val id = doc.getLong("mockId")?.toInt() ?: parseId(doc.id)
-
-                    if (lat != 0.0 && lng != 0.0) {
-                        val finalId = if (id == -1) name.hashCode() else id
-
-                        CampusLocation(
-                            id = finalId,
-                            name = name,
-                            type = type,
-                            description = description,
-                            latitude = lat,
-                            longitude = lng,
-                            isFavorite = isFav
-                        )
-                    } else null
-                }
-            } catch (_: Exception) {} finally { isLoading = false }
+                // Use Repository
+                allLocations = CampusRepository.ensureLoaded()
+            } catch (_: Exception) {
+                // Ignore error, empty list
+            } finally { isLoading = false }
         }
     }
 
@@ -428,7 +382,9 @@ fun SearchOverlay(
                 if (isLoading) item { Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
                 else items(filteredList) { location ->
                     ListItem(
-                        modifier = Modifier.clickable { onLocationSelected(location) },
+                        modifier = Modifier
+                            .testTag("SearchOverlayItem_${location.name}")
+                            .clickable { onLocationSelected(location) },
                         headlineContent = { Text(location.name, fontWeight = FontWeight.SemiBold) },
                         supportingContent = { Text(location.description, color = Color.Gray) },
                         leadingContent = {
@@ -482,6 +438,7 @@ fun LocationInputRow(label: String, isPlaceholder: Boolean, icon: @Composable ()
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
             .clickable { onClick() }
+            .testTag("LocationInput_$label")
             .padding(horizontal = 12.dp, vertical = 12.dp)
     ) {
         Box(modifier = Modifier.width(24.dp), contentAlignment = Alignment.Center) { icon() }

@@ -124,20 +124,7 @@ class MapFragment : Fragment(), OnMapReadyCallback {
     }
 
     private fun updateMapState(isIndoor: Boolean) {
-        val map = googleMap ?: return
-
-        // --- CRITICAL FIX: Always keep UI visible so buttons show ---
         indoorMapContainer?.visibility = View.VISIBLE
-
-        if (isIndoor) {
-            map.mapType = GoogleMap.MAP_TYPE_NONE
-            showIndoorLayer()
-            zoomToBuildingBounds()
-        } else {
-            map.mapType = GoogleMap.MAP_TYPE_NORMAL
-            map.animateCamera(CameraUpdateFactory.newLatLngZoom(CAMPUS_CENTER, 16f))
-            removeIndoorLayer()
-        }
 
         indoorMapContainer?.setContent {
             NavigationControls(
@@ -157,6 +144,18 @@ class MapFragment : Fragment(), OnMapReadyCallback {
                 onToggleMinimize = { isMenuMinimized.value = !isMenuMinimized.value },
                 onToggleMapMode = { viewModel.toggleMapMode() }
             )
+        }
+
+        val map = googleMap ?: return
+
+        if (isIndoor) {
+            map.mapType = GoogleMap.MAP_TYPE_NONE
+            showIndoorLayer()
+            zoomToBuildingBounds()
+        } else {
+            map.mapType = GoogleMap.MAP_TYPE_NORMAL
+            map.animateCamera(CameraUpdateFactory.newLatLngZoom(CAMPUS_CENTER, 16f))
+            removeIndoorLayer()
         }
     }
 

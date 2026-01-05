@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.campus360.CampusRepository
 import com.example.campus360.model.CampusLocation
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
@@ -40,43 +41,14 @@ fun HomeScreen(
 
     var loading by remember { mutableStateOf(true) }
     var errorText by remember { mutableStateOf<String?>(null) }
-
     var locations by remember { mutableStateOf<List<CampusLocation>>(emptyList()) }
-
-    fun parseIdFromDoc(docId: String): Int {
-        return docId.removePrefix("room_").toIntOrNull() ?: -1
-    }
 
     fun loadRooms() {
         scope.launch {
             loading = true
             errorText = null
             try {
-                val snap = db.collection("rooms").get().await()
-
-                val list = snap.documents.mapNotNull { doc ->
-                    val name = doc.getString("name") ?: doc.id
-                    val type = doc.getString("type") ?: ""
-                    val description = doc.getString("description") ?: ""
-
-                    val isFavorite = doc.getBoolean("isFavorite") ?: false
-                    val latitude = doc.getDouble("latitude") ?: 0.0
-                    val longitude = doc.getDouble("longitude") ?: 0.0
-
-                    val id = doc.getLong("mockId")?.toInt() ?: parseIdFromDoc(doc.id)
-                    if (id == -1) return@mapNotNull null
-
-                    CampusLocation(
-                        id = id,
-                        name = name,
-                        type = type,
-                        description = description,
-                        latitude = latitude,
-                        longitude = longitude,
-                        isFavorite = isFavorite
-                    )
-                }
-
+                val list = CampusRepository.ensureLoaded()
                 locations = list.sortedByDescending { it.isFavorite }
             } catch (e: Exception) {
                 // FIX: Use context.getString() for logic strings
@@ -168,6 +140,8 @@ fun HomeScreen(
                                 locations = locations.map {
                                     if (it.id == location.id) it.copy(isFavorite = newValue) else it
                                 }.sortedByDescending { it.isFavorite }
+                                
+                                CampusRepository.setFavorite(location.id, newValue)
 
                                 scope.launch {
                                     try {
@@ -177,9 +151,12 @@ fun HomeScreen(
                                             .await()
                                     } catch (e: Exception) {
                                         locations = oldList
-                                        // FIX: context.getString with parameter
-                                        val msg = context.getString(R.string.error_update_favorite, e.message)
-                                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                        CampusRepository.setFavorite(location.id, !newValue)
+                                        Toast.makeText(
+                                            context,
+                                            "Failed to update favorite: ${e.message}",
+                                            Toast.LENGTH_LONG
+                                        ).show()
                                     }
                                 }
                             }

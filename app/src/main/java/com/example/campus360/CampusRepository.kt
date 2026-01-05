@@ -3,25 +3,17 @@ package com.example.campus360
 import com.example.campus360.model.CampusLocation
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.tasks.await
+import org.jetbrains.annotations.VisibleForTesting
 
 object CampusRepository {
 
-    private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
+    private val db: FirebaseFirestore by lazy { FirebaseFirestore.getInstance() }
 
-    // In-memory cache so all screens share the same objects (favorite toggles etc.)
     private var cachedLocations: MutableList<CampusLocation> = mutableListOf()
     private var isLoaded: Boolean = false
 
-    /**
-     * Fast (non-suspend) access to whatever is currently cached.
-     * UI can show this immediately, then call ensureLoaded()/refreshLocations() to update.
-     */
     fun getLocations(): List<CampusLocation> = cachedLocations
 
-    /**
-     * Forces a re-fetch from Firestore.
-     * Reads from: rooms collection (docId: room_<mockId>).
-     */
     suspend fun refreshLocations(): List<CampusLocation> {
         val snap = db.collection("rooms").get().await()
 
@@ -34,8 +26,6 @@ object CampusRepository {
             val description = doc.getString("description") ?: ""
             val isFavorite = doc.getBoolean("isFavorite") ?: false
 
-            // IMPORTANT: If these fields are missing in Firestore, they will become 0.0.
-            // To fix: update seed to include latitude/longitude and run seed again.
             val latitude = doc.getDouble("latitude") ?: 0.0
             val longitude = doc.getDouble("longitude") ?: 0.0
 
@@ -55,9 +45,6 @@ object CampusRepository {
         return cachedLocations
     }
 
-    /**
-     * Loads from Firestore once (if needed), otherwise returns cached list.
-     */
     suspend fun ensureLoaded(): List<CampusLocation> {
         return if (!isLoaded || cachedLocations.isEmpty()) {
             refreshLocations()
@@ -78,5 +65,11 @@ object CampusRepository {
 
     fun setFavorite(id: Int, isFavorite: Boolean) {
         cachedLocations.find { it.id == id }?.isFavorite = isFavorite
+    }
+
+    @VisibleForTesting
+    fun setLocationsForTesting(list: List<CampusLocation>) {
+        cachedLocations = list.toMutableList()
+        isLoaded = true
     }
 }
