@@ -37,8 +37,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
-import androidx.compose.ui.res.stringResource // IMPORTED
-import com.example.campus360.R          // IMPORTED
+import androidx.compose.ui.res.stringResource
+import com.example.campus360.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,13 +75,11 @@ fun LocationDetailScreen(
 
     LaunchedEffect(uiState.locationError) {
         uiState.locationError?.let {
-            // FIX: Context.getString with parameter
             val msg = context.getString(R.string.error_load_loc, it)
             Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
         }
     }
 
-    // Scroll state for the main content
     val scrollState = rememberScrollState()
 
     var showBookingDialog by remember { mutableStateOf(false) }
@@ -133,10 +131,8 @@ fun LocationDetailScreen(
     val loc = uiState.location
     if (loc == null) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            // FIX: stringResource
             Text(stringResource(R.string.detail_not_found), color = MaterialTheme.colorScheme.onBackground)
             Button(onClick = onNavigateBack, modifier = Modifier.padding(top = 16.dp)) {
-                // FIX: stringResource
                 Text(stringResource(R.string.btn_go_back))
             }
         }
@@ -152,19 +148,17 @@ fun LocationDetailScreen(
         },
         topBar = {
             TopAppBar(
-                // FIX: stringResource
                 title = { Text(stringResource(R.string.detail_title)) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.cd_back) // FIX
+                            contentDescription = stringResource(R.string.cd_back)
                         )
                     }
                 },
                 actions = {
                     IconButton(onClick = {
-                        // Require login
                         if (currentUser == null) {
                             onRequireLogin()
                             return@IconButton
@@ -173,7 +167,6 @@ fun LocationDetailScreen(
                     }) {
                         Icon(
                             imageVector = if (loc.isFavorite) Icons.Default.Star else Icons.Outlined.Star,
-                            // FIX: stringResource
                             contentDescription = stringResource(R.string.cd_favorite),
                             tint = if (loc.isFavorite) Color(0xFFFFC107) else MaterialTheme.colorScheme.onBackground
                         )
@@ -216,7 +209,6 @@ fun LocationDetailScreen(
                     ) {
                         Icon(Icons.Default.DateRange, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        // FIX: stringResource
                         Text(stringResource(R.string.btn_book))
                     }
 
@@ -233,7 +225,6 @@ fun LocationDetailScreen(
                     ) {
                         Icon(Icons.Default.LocationOn, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        // FIX: stringResource
                         Text(stringResource(R.string.btn_navigate))
                     }
                 }
@@ -290,7 +281,6 @@ fun LocationDetailScreen(
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            // FIX: stringResource
                             text = stringResource(R.string.header_next_bookings),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
@@ -307,7 +297,6 @@ fun LocationDetailScreen(
                             }
                         } else if (uiState.roomBookings.isEmpty()) {
                             Text(
-                                // FIX: stringResource
                                 text = stringResource(R.string.no_bookings_room),
                                 fontSize = 14.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -336,7 +325,6 @@ fun LocationDetailScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        // FIX: stringResource
                         text = stringResource(R.string.header_about),
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
@@ -375,7 +363,6 @@ fun LocationDetailScreen(
 
         AlertDialog(
             onDismissRequest = { showBookingDialog = false },
-            // FIX: stringResource with argument
             title = { Text(stringResource(R.string.dialog_book_title, loc.name)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -383,7 +370,6 @@ fun LocationDetailScreen(
                         onClick = { pickDateTime { picked -> startDateTime = picked } },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        // FIX: stringResource with conditional argument
                         Text(
                             if (startDateTime != null)
                                 stringResource(R.string.picker_start_fmt, startDateTime!!.format(formatter))
@@ -396,7 +382,6 @@ fun LocationDetailScreen(
                         onClick = { pickDateTime { picked -> endDateTime = picked } },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        // FIX: stringResource with conditional argument
                         Text(
                             if (endDateTime != null)
                                 stringResource(R.string.picker_end_fmt, endDateTime!!.format(formatter))
@@ -407,7 +392,6 @@ fun LocationDetailScreen(
 
                     if (startDateTime != null && endDateTime != null && !endDateTime!!.isAfter(startDateTime!!)) {
                         Text(
-                            // FIX: stringResource
                             text = stringResource(R.string.error_end_before_start),
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall
@@ -416,7 +400,6 @@ fun LocationDetailScreen(
 
                     if (overlaps) {
                         Text(
-                            // FIX: stringResource
                             text = stringResource(R.string.error_overlap),
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall
@@ -439,7 +422,6 @@ fun LocationDetailScreen(
                         endDateTime = null
                     }
                 ) {
-                    // FIX: stringResource
                     Text(
                         if (uiState.isBooking) stringResource(R.string.btn_booking_progress)
                         else stringResource(R.string.btn_confirm)
@@ -448,7 +430,6 @@ fun LocationDetailScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showBookingDialog = false }) {
-                    // FIX: stringResource
                     Text(stringResource(R.string.btn_cancel))
                 }
             }

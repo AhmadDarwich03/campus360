@@ -32,7 +32,6 @@ data class LocationDetailUiState(
     val isOccupied: Boolean = false
 )
 
-// CHANGE: Inherit from AndroidViewModel to access strings
 class LocationDetailViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(LocationDetailUiState())
@@ -43,11 +42,9 @@ class LocationDetailViewModel(application: Application) : AndroidViewModel(appli
     private var currentLocationId: Int = -1
 
     init {
-        // Initialize random occupancy status once
         _uiState.update { it.copy(isOccupied = Random.nextBoolean()) }
     }
 
-    // Helper to get translated strings
     private fun getString(resId: Int): String {
         return getApplication<Application>().getString(resId)
     }
@@ -97,7 +94,6 @@ class LocationDetailViewModel(application: Application) : AndroidViewModel(appli
                 val upcoming = list.filter { it.endTime > now }
                 _uiState.update { it.copy(roomBookings = upcoming, isLoadingBookings = false) }
             } catch (e: Exception) {
-                // Keep old bookings or empty on error?
                 _uiState.update { it.copy(isLoadingBookings = false) }
             }
         }
@@ -113,7 +109,6 @@ class LocationDetailViewModel(application: Application) : AndroidViewModel(appli
         val newValue = !currentLoc.isFavorite
         val roomDocId = "room_${currentLoc.id}"
 
-        // Optimistic update
         _uiState.update { it.copy(location = currentLoc.copy(isFavorite = newValue)) }
 
         viewModelScope.launch {
@@ -123,7 +118,6 @@ class LocationDetailViewModel(application: Application) : AndroidViewModel(appli
                     .update("isFavorite", newValue)
                     .await()
             } catch (e: Exception) {
-                // Revert
                 _uiState.update { it.copy(location = currentLoc.copy(isFavorite = !newValue)) }
             }
         }
@@ -143,7 +137,6 @@ class LocationDetailViewModel(application: Application) : AndroidViewModel(appli
                     start = startTs,
                     end = endTs,
                 )
-                // CHANGE: Use translated string here
                 val successMsg = getString(R.string.booking_success)
                 _uiState.update { it.copy(isBooking = false, bookingSuccessMessage = successMsg) }
                 refreshBookings()

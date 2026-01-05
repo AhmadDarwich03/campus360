@@ -28,8 +28,8 @@ import com.example.campus360.CampusRepository
 import com.example.campus360.model.CampusLocation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
-import androidx.compose.ui.res.stringResource // IMPORTED
-import com.example.campus360.R          // IMPORTED
+import androidx.compose.ui.res.stringResource
+import com.example.campus360.R
 
 enum class FilterCategory { ROOMS, EXITS, TOILETS, CAFE, DINING, HALLWAY, STAFF }
 
@@ -77,13 +77,11 @@ fun NavigationControls(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    // Header
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // FIX: stringResource
                         Text(
                             text = stringResource(R.string.nav_title),
                             fontSize = 20.sp,
@@ -95,14 +93,12 @@ fun NavigationControls(
                             onClick = onToggleMinimize,
                             modifier = Modifier.size(32.dp).background(LightBg, CircleShape)
                         ) {
-                            // FIX: stringResource
                             Icon(Icons.Rounded.Close, stringResource(R.string.cd_close), tint = Color.Gray, modifier = Modifier.size(20.dp))
                         }
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // INPUTS CONTAINER
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -110,7 +106,6 @@ fun NavigationControls(
                             .padding(8.dp)
                     ) {
                         LocationInputRow(
-                            // FIX: Logic to switch between translated placeholder and actual text
                             label = if (startText.contains("["))
                                 stringResource(R.string.lbl_start_point)
                             else
@@ -125,7 +120,6 @@ fun NavigationControls(
                         }
 
                         LocationInputRow(
-                            // FIX: Logic to switch between translated placeholder and actual text
                             label = if (endText.contains("["))
                                 stringResource(R.string.lbl_destination)
                             else
@@ -139,7 +133,6 @@ fun NavigationControls(
                     if (!startText.contains("[") || !endText.contains("[")) {
                         Spacer(modifier = Modifier.height(12.dp))
                         TextButton(onClick = onClearClick, modifier = Modifier.fillMaxWidth()) {
-                            // FIX: stringResource
                             Text(stringResource(R.string.btn_clear_selection), color = Color.Gray)
                         }
                     }
@@ -153,7 +146,6 @@ fun NavigationControls(
             exit = slideOutVertically { it } + fadeOut()
         ) {
             SearchOverlay(
-                // FIX: stringResource based on type
                 title = if (activeSearchField == "START")
                     stringResource(R.string.title_choose_start)
                 else
@@ -186,12 +178,10 @@ fun NavigationControls(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // FIX: stringResource
                         Icon(Icons.Rounded.ArrowForward, stringResource(R.string.cd_search), tint = Color.White, modifier = Modifier.size(36.dp))
                         Spacer(modifier = Modifier.width(16.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(currentInstruction, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                            // FIX: stringResource with parameter
                             Text(
                                 stringResource(R.string.nav_then, endText.removePrefix("End: ")),
                                 color = Color(0xB3FFFFFF),
@@ -208,7 +198,6 @@ fun NavigationControls(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        // FIX: stringResource
                         Text(stringResource(R.string.btn_stop_nav), fontWeight = FontWeight.Bold)
                     }
                 }
@@ -224,7 +213,6 @@ fun NavigationControls(
                 containerColor = BthTeal,
                 contentColor = Color.White
             ) {
-                // FIX: stringResource
                 Icon(Icons.Rounded.Menu, stringResource(R.string.cd_menu))
             }
         }
@@ -252,7 +240,6 @@ fun NavigationControls(
                             .testTag("ToggleMapModeButton")
                     )
 
-                    // FILTER BUTTON
                     FloatingActionButton(
                         onClick = { showFilterDialog = true },
                         containerColor = BthTeal,
@@ -261,7 +248,6 @@ fun NavigationControls(
                             .padding(end = 8.dp)
                             .testTag("FilterMapButton")
                     ) {
-                        // FIX: stringResource
                         Icon(Icons.Rounded.FilterList, stringResource(R.string.cd_filter))
                     }
                 }
@@ -315,10 +301,8 @@ fun SearchOverlay(
         scope.launch {
             isLoading = true
             try {
-                // Use Repository
                 allLocations = CampusRepository.ensureLoaded()
             } catch (_: Exception) {
-                // Ignore error, empty list
             } finally { isLoading = false }
         }
     }
@@ -339,7 +323,6 @@ fun SearchOverlay(
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // FIX: stringResource
                 IconButton(onClick = onClose) { Icon(Icons.Rounded.ArrowBack, stringResource(R.string.cd_back)) }
                 Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             }
@@ -347,7 +330,6 @@ fun SearchOverlay(
             TextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                // FIX: stringResource
                 placeholder = { Text(stringResource(R.string.search_map_hint)) },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -371,7 +353,6 @@ fun SearchOverlay(
                                 if (isUserOnCampus) onUseMyLocation()
                                 else Toast.makeText(context, context.getString(R.string.error_not_on_campus), Toast.LENGTH_SHORT).show()
                             },
-                            // FIX: stringResource
                             headlineContent = { Text(stringResource(R.string.use_current_location), fontWeight = FontWeight.Bold, color = BthTeal) },
                             leadingContent = { Icon(Icons.Rounded.MyLocation, null, tint = BthTeal) }
                         )
@@ -405,24 +386,34 @@ fun SearchOverlay(
 }
 
 @Composable
+fun getFilterLabel(category: FilterCategory): String {
+    return when (category) {
+        FilterCategory.ROOMS -> "Rooms"
+        FilterCategory.EXITS -> "Exits"
+        FilterCategory.TOILETS -> "Toilets"
+        FilterCategory.CAFE -> "Cafe"
+        FilterCategory.DINING -> "Dining"
+        FilterCategory.HALLWAY -> "Hallways"
+        FilterCategory.STAFF -> "Staff"
+    }
+}
+
+@Composable
 fun FilterOptionsDialog(currentFilters: Set<FilterCategory>, onApply: (Set<FilterCategory>) -> Unit, onDismiss: () -> Unit) {
     val tempFilters = remember { mutableStateListOf(*currentFilters.toTypedArray()) }
     Dialog(onDismissRequest = onDismiss) {
         Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.padding(16.dp)) {
             Column(modifier = Modifier.padding(20.dp)) {
-                // FIX: stringResource
                 Text(stringResource(R.string.filter_map_title), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = BthTeal)
                 Spacer(modifier = Modifier.height(16.dp))
                 FilterCategory.values().forEach { category ->
                     Row(modifier = Modifier.fillMaxWidth().clickable { if (tempFilters.contains(category)) tempFilters.remove(category) else tempFilters.add(category) }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = tempFilters.contains(category), onCheckedChange = { if (it) tempFilters.add(category) else tempFilters.remove(category) }, colors = CheckboxDefaults.colors(checkedColor = BthTeal))
-                        // FIX: Use translated label
                         Text(getFilterLabel(category))
                     }
                 }
                 Spacer(modifier = Modifier.height(16.dp))
                 Button(onClick = { onApply(tempFilters.toSet()) }, colors = ButtonDefaults.buttonColors(containerColor = BthTeal), modifier = Modifier.fillMaxWidth()) {
-                    // FIX: stringResource
                     Text(stringResource(R.string.btn_apply))
                 }
             }

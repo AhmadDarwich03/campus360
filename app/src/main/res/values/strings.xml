@@ -117,4 +117,17 @@
     <string name="nav_settings">Settings</string>
 
     <string name="changing_language">Changing language...</string>
+
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_dark_mode">Dark Mode</string>
+    <string name="settings_language">Language</string>
+    <string name="lang_english">English</string>
+    <string name="lang_swedish">Svenska</string>
+
+    <string name="nav_instruction_start">Start navigation</string>
+    <string name="nav_instruction_straight">Go straight</string>
+    <string name="nav_instruction_left">Turn Left</string>
+    <string name="nav_instruction_right">Turn Right</string>
+    <string name="nav_instruction_arrive">Arrive at destination</string>
+    <string name="nav_instruction_walk">Walk</string>
 </resources>

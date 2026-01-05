@@ -1,8 +1,10 @@
 package com.example.campus360.ui
 
+import android.content.Context
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.matcher.ViewMatchers.withId
@@ -29,6 +31,11 @@ class MapTest {
         android.Manifest.permission.ACCESS_COARSE_LOCATION
     )
 
+    private fun getString(id: Int): String {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        return context.getString(id)
+    }
+
     @Before
     fun setup() {
         val mockData = listOf(
@@ -41,9 +48,11 @@ class MapTest {
     @Test
     fun testMapNavigationAndControls() {
         ActivityScenario.launch(MainActivity::class.java).use {
+            // 1. Navigate to Map Tab
             onView(withId(R.id.nav_map)).perform(click())
             composeTestRule.waitForIdle()
 
+            // 2. Wait for Header
             composeTestRule.waitUntil(timeoutMillis = 5000) {
                 try {
                     composeTestRule.onNodeWithTag("MapMainCardHeader").assertIsDisplayed()
@@ -53,17 +62,17 @@ class MapTest {
                 }
             }
 
-            // Verify Inputs
-            composeTestRule.onNodeWithTag("LocationInput_Start Point").assertIsDisplayed()
-            composeTestRule.onNodeWithTag("LocationInput_Destination").assertIsDisplayed()
+            val startLabel = getString(R.string.lbl_start_point)
+            val endLabel = getString(R.string.lbl_destination)
 
-            // Verify Toggle Buttons
+            composeTestRule.onNodeWithTag("LocationInput_$startLabel").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("LocationInput_$endLabel").assertIsDisplayed()
+
             composeTestRule.waitUntil(timeoutMillis = 5000) {
-                 composeTestRule.onAllNodesWithTag("ToggleMapModeButton").fetchSemanticsNodes().isNotEmpty()
+                composeTestRule.onAllNodesWithTag("ToggleMapModeButton").fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithTag("ToggleMapModeButton").assertIsDisplayed()
 
-            // Verify Filter Button
             composeTestRule.onNodeWithTag("FilterMapButton").assertExists()
         }
     }
@@ -74,20 +83,24 @@ class MapTest {
             onView(withId(R.id.nav_map)).perform(click())
             composeTestRule.waitForIdle()
 
+            val filterDesc = getString(R.string.cd_filter)
+
             composeTestRule.waitUntil(timeoutMillis = 5000) {
                 try {
-                    composeTestRule.onNodeWithContentDescription("Filter").assertIsDisplayed()
+                    composeTestRule.onNodeWithContentDescription(filterDesc).assertIsDisplayed()
                     true
                 } catch (e: AssertionError) {
                     false
                 }
             }
 
-            composeTestRule.onNodeWithContentDescription("Filter").performClick()
-            composeTestRule.onNodeWithText("Filter Map").assertIsDisplayed()
-            composeTestRule.onNodeWithText("Apply").assertIsDisplayed()
-            composeTestRule.onNodeWithText("Apply").performClick()
-            composeTestRule.onNodeWithText("Filter Map").assertDoesNotExist()
+            composeTestRule.onNodeWithContentDescription(filterDesc).performClick()
+
+            composeTestRule.onNodeWithText(getString(R.string.filter_map_title)).assertIsDisplayed()
+            composeTestRule.onNodeWithText(getString(R.string.btn_apply)).assertIsDisplayed()
+
+            composeTestRule.onNodeWithText(getString(R.string.btn_apply)).performClick()
+            composeTestRule.onNodeWithText(getString(R.string.filter_map_title)).assertDoesNotExist()
         }
     }
 
@@ -106,22 +119,18 @@ class MapTest {
                 }
             }
 
-            // Click on Start Point input
-            composeTestRule.onNodeWithTag("LocationInput_Start Point").performClick()
+            val startLabel = getString(R.string.lbl_start_point)
+            composeTestRule.onNodeWithTag("LocationInput_$startLabel").performClick()
 
-            // Check if Search Overlay appears
-            composeTestRule.onNodeWithText("Choose Start Point").assertIsDisplayed()
-            
-            // Check "Use Current Location" (only in Start Point)
-            composeTestRule.onNodeWithText("Use Current Location").assertIsDisplayed()
+            composeTestRule.onNodeWithText(getString(R.string.title_choose_start)).assertIsDisplayed()
 
-            // Check Mock Data presence using Tags
+            composeTestRule.onNodeWithText(getString(R.string.use_current_location)).assertIsDisplayed()
+
             composeTestRule.onNodeWithTag("SearchOverlayItem_Library").assertIsDisplayed()
             composeTestRule.onNodeWithTag("SearchOverlayItem_Cafeteria").assertIsDisplayed()
-            
-            // Close overlay
-            composeTestRule.onNodeWithContentDescription("Back").performClick()
-            composeTestRule.onNodeWithText("Choose Start Point").assertDoesNotExist()
+
+            composeTestRule.onNodeWithContentDescription(getString(R.string.cd_back)).performClick()
+            composeTestRule.onNodeWithText(getString(R.string.title_choose_start)).assertDoesNotExist()
         }
     }
 
@@ -130,12 +139,13 @@ class MapTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             onView(withId(R.id.nav_map)).perform(click())
             composeTestRule.waitForIdle()
-            
+
             composeTestRule.waitUntil(timeoutMillis = 5000) {
-                 composeTestRule.onAllNodesWithTag("MapMainCardHeader").fetchSemanticsNodes().isNotEmpty()
+                composeTestRule.onAllNodesWithTag("MapMainCardHeader").fetchSemanticsNodes().isNotEmpty()
             }
 
-            composeTestRule.onNodeWithTag("LocationInput_Destination").performClick()
+            val endLabel = getString(R.string.lbl_destination)
+            composeTestRule.onNodeWithTag("LocationInput_$endLabel").performClick()
 
             composeTestRule.onNodeWithTag("SearchOverlayItem_Library").performClick()
 

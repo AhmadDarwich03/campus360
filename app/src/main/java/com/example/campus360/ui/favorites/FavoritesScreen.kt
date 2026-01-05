@@ -26,9 +26,9 @@ import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
-import androidx.compose.ui.platform.LocalContext // IMPORTED
-import androidx.compose.ui.res.stringResource   // IMPORTED
-import com.example.campus360.R            // IMPORTED
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.example.campus360.R
 
 private data class FavoriteRoom(
     val docId: String,
@@ -45,9 +45,8 @@ fun FavoritesScreen(
 ) {
     val scope = rememberCoroutineScope()
     val db = remember { FirebaseFirestore.getInstance() }
-    val context = LocalContext.current // Needed for non-UI string loading
+    val context = LocalContext.current
 
-    // Trigger to force refresh when items are removed
     var refreshTrigger by remember { mutableIntStateOf(0) }
 
     var loading by remember { mutableStateOf(true) }
@@ -86,7 +85,6 @@ fun FavoritesScreen(
                     )
                 }
             } catch (e: Exception) {
-                // FIX: context.getString
                 errorText = e.message ?: context.getString(R.string.fav_error_load)
                 favoriteList = emptyList()
             } finally {
@@ -99,7 +97,6 @@ fun FavoritesScreen(
         refreshFavorites()
     }
 
-    // IMPORTANT: refresh whenever user returns to this tab/screen
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -116,13 +113,11 @@ fun FavoritesScreen(
             CenterAlignedTopAppBar(
                 title = {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        // FIX: stringResource
                         Text(
                             text = stringResource(R.string.fav_title),
                             fontWeight = FontWeight.Bold
                         )
                         if (favoriteList.isNotEmpty() && !loading) {
-                            // FIX: stringResource inside string template
                             Text(
                                 text = "${favoriteList.size} ${stringResource(R.string.fav_count_suffix)}",
                                 style = MaterialTheme.typography.bodySmall,
@@ -161,13 +156,11 @@ fun FavoritesScreen(
                 errorText != null -> {
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        // FIX: stringResource (reusing generic error from Home step)
                         text = errorText ?: stringResource(R.string.error_generic),
                         color = MaterialTheme.colorScheme.error
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Button(onClick = { refreshTrigger++ }) {
-                        // FIX: stringResource (reusing button text from Home step)
                         Text(stringResource(R.string.btn_try_again))
                     }
                 }
@@ -262,7 +255,6 @@ private fun FavoriteRoomListItem(
             IconButton(onClick = onRemoveFavorite) {
                 Icon(
                     imageVector = Icons.Filled.Star,
-                    // FIX: stringResource
                     contentDescription = stringResource(R.string.cd_remove_fav)
                 )
             }
@@ -289,7 +281,6 @@ fun EmptyFavoritesView() {
         Spacer(modifier = Modifier.height(24.dp))
 
         Text(
-            // FIX: stringResource
             text = stringResource(R.string.fav_empty_title),
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
@@ -299,7 +290,6 @@ fun EmptyFavoritesView() {
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            // FIX: stringResource
             text = stringResource(R.string.fav_empty_body),
             fontSize = 16.sp,
             color = MaterialTheme.colorScheme.secondary,

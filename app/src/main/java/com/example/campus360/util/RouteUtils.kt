@@ -1,5 +1,7 @@
 package com.example.campus360.util
 
+import android.content.Context
+import com.example.campus360.R
 import com.google.android.gms.maps.model.LatLng
 import kotlin.math.*
 
@@ -14,26 +16,26 @@ object RouteUtils {
     enum class InstructionType { STRAIGHT, LEFT, RIGHT, ARRIVE, START }
 
     /**
-     * Simple data class to avoid dependency on Android LatLng in unit tests (and core logic).
+     * Simple data class to avoid dependency on Android LatLng in unit tests.
      */
     data class NavPoint(val latitude: Double, val longitude: Double)
 
-    fun generateInstructions(path: List<LatLng>): List<Instruction> {
-        return generateInstructionsFromPoints(path.map { NavPoint(it.latitude, it.longitude) })
+    // CHANGED: Added 'context' parameter
+    fun generateInstructions(context: Context, path: List<LatLng>): List<Instruction> {
+        return generateInstructionsFromPoints(context, path.map { NavPoint(it.latitude, it.longitude) })
     }
 
     /**
      * Analyzes a list of points and returns a list of human-readable instructions.
-     * Use this method for testing or with pure data classes.
      */
-    fun generateInstructionsFromPoints(path: List<NavPoint>): List<Instruction> {
+    // CHANGED: Added 'context' parameter
+    fun generateInstructionsFromPoints(context: Context, path: List<NavPoint>): List<Instruction> {
         if (path.size < 2) return emptyList()
 
         val instructions = mutableListOf<Instruction>()
-        instructions.add(Instruction("Start navigation", 0, InstructionType.START))
 
-        // We process the path in segments (3 points at a time to calculate angles)
-        // Or simply distance accumulation for straight lines.
+        // FIX: Use String Resource for "Start navigation"
+        instructions.add(Instruction(context.getString(R.string.nav_instruction_start), 0, InstructionType.START))
 
         var currentSegmentDist = 0.0
 
@@ -46,7 +48,9 @@ object RouteUtils {
 
             // If this is the last point
             if (i == path.size - 2) {
-                instructions.add(Instruction("Walk ${currentSegmentDist.toInt()}m to destination", currentSegmentDist.toInt(), InstructionType.ARRIVE))
+                // FIX: Use String Resource for "Walk Xm to destination"
+                val text = "${context.getString(R.string.nav_instruction_walk)} ${currentSegmentDist.toInt()}m ${context.getString(R.string.nav_instruction_arrive)}"
+                instructions.add(Instruction(text, currentSegmentDist.toInt(), InstructionType.ARRIVE))
                 break
             }
 
@@ -57,10 +61,17 @@ object RouteUtils {
 
                 if (turnType != InstructionType.STRAIGHT) {
                     // We found a turn, so dump the accumulated "Straight" distance
-                    instructions.add(Instruction("Go straight for ${currentSegmentDist.toInt()}m", currentSegmentDist.toInt(), InstructionType.STRAIGHT))
+                    // FIX: Use String Resource for "Go straight"
+                    val straightText = "${context.getString(R.string.nav_instruction_straight)} ${currentSegmentDist.toInt()}m"
+                    instructions.add(Instruction(straightText, currentSegmentDist.toInt(), InstructionType.STRAIGHT))
 
                     // Add the Turn instruction
-                    val turnText = if (turnType == InstructionType.LEFT) "Turn Left" else "Turn Right"
+                    // FIX: Use String Resources for Turns
+                    val turnText = if (turnType == InstructionType.LEFT)
+                        context.getString(R.string.nav_instruction_left)
+                    else
+                        context.getString(R.string.nav_instruction_right)
+
                     instructions.add(Instruction(turnText, 0, turnType))
 
                     // Reset distance for next segment
@@ -93,11 +104,9 @@ object RouteUtils {
         val bearing2 = calculateBearing(p2, p3)
 
         var angleDiff = bearing2 - bearing1
-        // Normalize to -180 to +180
         while (angleDiff > 180) angleDiff -= 360
         while (angleDiff < -180) angleDiff += 360
 
-        // Thresholds for what counts as a "Turn" vs just a curved hallway
         return when {
             angleDiff < -45 -> InstructionType.LEFT
             angleDiff > 45 -> InstructionType.RIGHT

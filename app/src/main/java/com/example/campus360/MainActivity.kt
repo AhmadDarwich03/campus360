@@ -34,12 +34,10 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        // 1. SETUP VIEWS
         homeContainer = findViewById(R.id.home_container)
         mapsWrapper = findViewById(R.id.maps_wrapper)
         bottomNav = findViewById(R.id.bottom_navigation)
 
-        // 2. SETUP MAP FRAGMENT
         if (savedInstanceState == null) {
             mapFragment = MapFragment()
             supportFragmentManager.beginTransaction()
@@ -49,29 +47,24 @@ class MainActivity : AppCompatActivity() {
             mapFragment = supportFragmentManager.findFragmentById(R.id.maps_wrapper) as? MapFragment
         }
 
-        // 3. COMPOSE CONTENT
         val composeView = ComposeView(this).apply {
             setContent {
                 Campus360Theme {
                     val authViewModel: AuthViewModel = viewModel()
                     val currentUser by authViewModel.user.collectAsState()
 
-                    // We use this state to switch CONTENT inside the home_container
                     var currentScreen by rememberSaveable { mutableStateOf("home") }
                     var screenAfterLogin by rememberSaveable { mutableStateOf("home") }
                     var selectedLocationId by rememberSaveable { mutableIntStateOf(0) }
 
-                    // Auto-navigate if logged in (optional safety check)
                     LaunchedEffect(currentUser) {
                         if (currentUser != null && currentScreen == "login") {
                             currentScreen = screenAfterLogin
                         }
                     }
 
-                    // Dark Mode Helper
                     val isDark = AppCompatDelegate.getDefaultNightMode() == AppCompatDelegate.MODE_NIGHT_YES
 
-                    // RENDER CONTENT
                     when (currentScreen) {
 
                         "bookings" -> MyBookingsScreen(
@@ -89,7 +82,6 @@ class MainActivity : AppCompatActivity() {
                                 selectedLocationId = id
                                 currentScreen = "detail"
                             },
-                            // --- NEW: Handle "Use My Location" click ---
                             onUseMyLocation = {
                                 switchToMapTab()
                                 mapFragment?.checkAndZoomToUser()
@@ -115,13 +107,10 @@ class MainActivity : AppCompatActivity() {
                                 AppCompatDelegate.setDefaultNightMode(mode)
                             },
 
-                            // --- THIS IS THE NEW PART ---
                             onLanguageChanged = { langCode ->
-                                // This tells Android to restart the app in the new language
                                 val localeList = LocaleListCompat.forLanguageTags(langCode)
                                 AppCompatDelegate.setApplicationLocales(localeList)
                             },
-                            // ----------------------------
 
                             currentUserEmail = currentUser?.email,
                             currentUserId = currentUser?.uid,
@@ -142,19 +131,17 @@ class MainActivity : AppCompatActivity() {
                             locationId = selectedLocationId,
                             onNavigateBack = { currentScreen = "home" },
                             onStartNavigation = { roomName ->
-                                // Switch to Map Tab Programmatically
                                 switchToMapTab()
                                 mapFragment?.startNavigationTo(roomName)
                             },
                             currentUser = currentUser,
                             onRequireLogin = {
-                                screenAfterLogin = "detail" // Return to detail after login
+                                screenAfterLogin = "detail"
                                 currentScreen = "login"
                             }
                         )
                     }
 
-                    // SYNC: Listen to BottomNav clicks
                     DisposableEffect(bottomNav) {
                         val listener = BottomNavigationView.OnNavigationItemSelectedListener { item ->
                             when (item.itemId) {
@@ -164,7 +151,6 @@ class MainActivity : AppCompatActivity() {
                                     true
                                 }
                                 R.id.nav_map -> {
-                                    // Don't change Compose screen, just hide container
                                     showView(mapsWrapper)
                                     true
                                 }
@@ -185,7 +171,6 @@ class MainActivity : AppCompatActivity() {
                         onDispose { bottomNav.setOnItemSelectedListener(null) }
                     }
 
-                    // Hide BottomNav on Login Screen
                     LaunchedEffect(currentScreen) {
                         if (currentScreen == "login") {
                             bottomNav.visibility = View.GONE

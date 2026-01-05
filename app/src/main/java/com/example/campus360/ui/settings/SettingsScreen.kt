@@ -1,6 +1,7 @@
 package com.example.campus360.ui.settings
 
 import android.widget.Toast
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -46,10 +47,8 @@ fun SettingsScreen(
     onLogoutClick: () -> Unit,
     onViewAllBookings: () -> Unit = {}
 ) {
-    // 1. STATE FOR LOADING OVERLAY
     var isSwitchingLanguage by remember { mutableStateOf(false) }
 
-    // 2. DETECT CURRENT LANGUAGE
     val currentLocale = Locale.getDefault().language
     var selectedLanguage by remember { mutableStateOf(if (currentLocale == "sv") "Svenska" else "English") }
     val languages = listOf("English", "Svenska")
@@ -57,7 +56,6 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    // 3. THE LOADING DIALOG (Visible when switching languages)
     if (isSwitchingLanguage) {
         Dialog(onDismissRequest = {}) {
             Card(
@@ -160,7 +158,6 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // MY BOOKINGS SECTION
             if (currentUserId != null) {
                 val bookingRepo = remember { BookingRepository() }
                 val roomsRepo = remember { RoomsRepository() }
@@ -251,7 +248,6 @@ fun SettingsScreen(
                                                     deletingId = b.id
                                                     try {
                                                         bookingRepo.deleteBooking(b.id)
-                                                        // FIX: Use context.getString() here, NOT stringResource()
                                                         val msg = context.getString(R.string.booking_cancelled)
                                                         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                                         refreshBookings()
@@ -321,6 +317,7 @@ fun SettingsScreen(
                     Switch(
                         checked = isDarkTheme,
                         onCheckedChange = { onThemeChanged(it) },
+                        modifier = Modifier.testTag("ThemeSwitch"),
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = MaterialTheme.colorScheme.primary,
                             checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
@@ -352,14 +349,12 @@ fun SettingsScreen(
                                 .selectable(
                                     selected = (language == selectedLanguage),
                                     onClick = {
-                                        // 4. LANGUAGE SWITCH LOGIC
                                         if (language != selectedLanguage) {
                                             selectedLanguage = language
                                             isSwitchingLanguage = true
 
-                                            // Launch coroutine: Show dialog -> Wait -> Switch
                                             scope.launch {
-                                                delay(500) // Small delay so user sees "Changing language..."
+                                                delay(500)
                                                 val code = if (language == "Svenska") "sv" else "en"
                                                 onLanguageChanged(code)
                                             }

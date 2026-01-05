@@ -55,8 +55,5 @@ class LocationFilterTest {
     
     @Test
     fun nullList_returnsEmpty() {
-        // LocationFilter.filterLocations expects a non-nullable list in Kotlin signature
-        // fun filterLocations(list: List<CampusLocation>, query: String): List<CampusLocation>
-        // So we can't pass null.
     }
 }
